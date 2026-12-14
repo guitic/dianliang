@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>点亮 · 光遇玩家交友社区</title>
+<meta name="description" content="点亮：光遇玩家交友社区。搭子广场、社区动态、随机遇见，一个网站全都有。非官方玩家社区。">
+<style>
+/* Hallmark · genre: playful · tone: dawn-sky, quiet-warm · signature: candle-light match */
+:root{
+  --paper:#f6f1e7; --sky:#dfeef2; --sky-deep:#b9d6de; --ink:#22333b; --muted:#5f737c;
+  --teal:#2e6f73; --teal-dark:#215457; --amber:#e8a33d; --amber-soft:#f7e3bd;
+  --coral:#d96f4e; --card:#fffdf7; --line:#e3dac8; --danger:#b3402e; --on-dark:#fdfaf2; --amber-ink:#7a5410; --amber-deep:#4a3205;
+  --intro:#3d4f58; --candle-hi:#fff6df; --candle-lo:#efd096; --safety-ink:#6d4c0e;
+  --topbar-bg:rgba(246,241,231,.92); --bottom-bg:rgba(255,253,247,.96);
+  --glow-soft:rgba(232,163,61,.14); --glow:rgba(232,163,61,.45);
+  --scrim:rgba(34,51,59,.45); --img-outline:oklch(0 0 0 / .1);
+  --font-body:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --font-display:"Songti SC","STSong","SimSun",serif;
+  --shadow:0 1px 2px rgba(34,51,59,.06),0 8px 24px rgba(34,51,59,.08);
+  --shadow-lg:0 2px 4px rgba(34,51,59,.07),0 18px 44px rgba(34,51,59,.14);
+}
+*{box-sizing:border-box}
+html,body{overflow-x:clip}
+body{margin:0;font-family:var(--font-body);color:var(--ink);background:var(--paper);line-height:1.6}
+button{font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid var(--amber);outline-offset:2px}
+input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink);
+  background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{resize:vertical;min-height:76px}
+label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px}
+
+/* ---------- 顶栏 ---------- */
+.topbar{position:sticky;top:0;z-index:40;background:var(--topbar-bg);backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1120px;margin:0 auto;padding:10px 18px;display:flex;align-items:center;gap:18px}
+.logo{display:flex;align-items:center;gap:9px;font-family:var(--font-display);font-size:24px;font-weight:700;
+  letter-spacing:.14em;color:var(--ink);background:none;border:none;padding:0}
+.logo svg{flex:none}
+.nav{display:flex;gap:4px;margin-left:8px}
+.nav button{background:none;border:none;font-size:15px;color:var(--muted);padding:8px 14px;border-radius:999px;
+  position:relative;transition:color .18s,background-color .18s}
+.nav button.on{color:var(--teal-dark);background:var(--amber-soft);font-weight:600}
+.badge{position:absolute;top:2px;right:4px;background:var(--coral);color:var(--on-dark);font-size:11px;line-height:1;
+  padding:2px 6px;border-radius:999px}
+.top-actions{margin-left:auto;display:flex;align-items:center;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;border-radius:999px;
+  padding:9px 18px;font-size:15px;font-weight:600;transition:transform .15s,background-color .18s,color .18s}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--teal);color:var(--on-dark)}
+.btn-amber{background:var(--amber);color:var(--amber-deep)}
+.btn-ghost{background:transparent;color:var(--teal-dark);border-color:var(--line)}
+.btn-small{padding:6px 13px;font-size:13.5px}
+@media(hover:hover){
+  .btn-primary:hover{background:var(--teal-dark)}
+  .nav button:hover{color:var(--ink)}
+  .card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+}
+.avatar{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;
+  color:var(--on-dark);font-family:var(--font-display);font-size:20px;font-weight:700;
+  outline:1px solid var(--img-outline);outline-offset:-1px}
+.avatar.sm{width:36px;height:36px;font-size:16px}
+.avatar.lg{width:72px;height:72px;font-size:32px}
+
+/* ---------- 首屏 ---------- */
+.hero{background:linear-gradient(180deg,var(--sky) 0%,var(--paper) 100%)}
+.hero-in{max-width:1120px;margin:0 auto;padding:44px 18px 30px;display:grid;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:28px;align-items:center}
+.hero h1{font-family:var(--font-display);font-size:clamp(32px,5vw,50px);line-height:1.25;margin:0 0 14px;
+  overflow-wrap:break-word;min-width:0}
+.hero p{color:var(--muted);font-size:16.5px;margin:0 0 24px;max-width:34em}
+.hero-cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero-stats{margin-top:26px;color:var(--muted);font-size:14px;display:flex;gap:22px;flex-wrap:wrap}
+.hero-stats b{color:var(--ink);font-size:19px;font-family:var(--font-display)}
+.scene{width:100%;height:auto;display:block}
+.flame{transform-origin:50% 100%;animation:flicker 1.6s ease-in-out infinite}
+.float-slow{animation:floaty 5s ease-in-out infinite}
+@keyframes flicker{0%,100%{transform:scale(1) rotate(-1.5deg)}50%{transform:scale(1.08,1.16) rotate(1.5deg)}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@media(prefers-reduced-motion:reduce){
+  .flame,.float-slow{animation:none}
+  *{transition:none !important}
+}
+
+/* ---------- 主区 ---------- */
+main{max-width:1120px;margin:0 auto;padding:8px 18px 90px}
+.view{display:none}
+.view.on{display:block}
+.section-head{display:flex;align-items:baseline;gap:14px;margin:26px 0 6px;flex-wrap:wrap}
+.section-head h2{font-family:var(--font-display);font-size:27px;margin:0}
+.section-head span{color:var(--muted);font-size:14px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0;align-items:center}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;
+  padding:6px 15px;font-size:14px;transition:background-color .18s,color .18s}
+.chip.on{background:var(--teal);border-color:var(--teal);color:var(--on-dark);font-weight:600}
+.filters select{width:auto;padding:7px 10px;border-radius:999px}
+.filters .search{width:200px;margin-left:auto;border-radius:999px;padding:8px 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:18px;margin-top:8px}
+.card{background:var(--card);border:1px solid transparent;border-radius:22px;padding:20px;
+  box-shadow:var(--shadow);transition:transform .2s,box-shadow .2s}
+.card-top{display:flex;gap:13px;align-items:center}
+.card-top h3{margin:0;font-size:18px}
+.card-meta{color:var(--muted);font-size:13.5px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:13px 0 4px}
+.tag{background:var(--amber-soft);color:var(--amber-ink);font-size:12.5px;padding:2px 10px;border-radius:999px}
+.intro{color:var(--intro);font-size:14.5px;margin:9px 0 14px;min-height:44px}
+.card-actions{display:flex;gap:8px;flex-wrap:wrap}
+.code-row{display:flex;gap:8px;align-items:center;background:var(--paper);border-radius:14px;
+  padding:8px 8px 8px 14px;margin-bottom:12px}
+.code-row code{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.empty{text-align:center;color:var(--muted);padding:56px 20px;font-size:15.5px}
+.empty .big{font-family:var(--font-display);font-size:22px;color:var(--ink);margin-bottom:8px}
+
+/* ---------- 随机遇见 ---------- */
+.match-wrap{max-width:560px;margin:10px auto;text-align:center}
+.candle-btn{width:150px;height:150px;border-radius:50%;border:1px solid transparent;margin:26px auto 8px;
+  background:radial-gradient(circle at 50% 38%,var(--candle-hi) 0%,var(--amber-soft) 55%,var(--candle-lo) 100%);
+  box-shadow:0 0 0 14px var(--glow-soft),0 0 64px var(--glow);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:16px;font-weight:700;color:var(--amber-ink);transition:transform .18s}
+.candle-btn:active{transform:scale(.96)}
+.match-result{margin-top:26px;text-align:left;animation:rise .45s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ---------- 社区动态 ---------- */
+.feed{max-width:680px;margin:0 auto}
+.composer{background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--shadow);margin:18px 0}
+.composer .row{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.hint{color:var(--muted);font-size:13px}
+.post{background:var(--card);border-radius:22px;padding:19px 20px;box-shadow:var(--shadow);margin-bottom:16px}
+.post-head{display:flex;gap:12px;align-items:center}
+.post-head h3{margin:0;font-size:16px}
+.post-time{color:var(--muted);font-size:12.5px}
+.post-body{margin:12px 0 8px;font-size:15.5px;white-space:pre-wrap;word-break:break-word}
+.post-actions{display:flex;gap:6px;border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.act{background:none;border:none;color:var(--muted);font-size:14px;padding:6px 12px;border-radius:999px;
+  display:inline-flex;gap:6px;align-items:center;transition:color .18s,background-color .18s}
+.act.liked{color:var(--coral);font-weight:700}
+@media(hover:hover){.act:hover{background:var(--paper);color:var(--ink)}}
+.comments{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px;display:none}
+.comments.on{display:block}
+.comment{display:flex;gap:10px;margin-bottom:12px;font-size:14.5px}
+.comment b{font-size:14px}
+.comment-form{display:flex;gap:8px;margin-top:6px}
+.comment-form input{flex:1;border-radius:999px;padding:8px 16px}
+
+/* ---------- 私信 ---------- */
+.msg-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;margin-top:18px}
+.conv-list{background:var(--card);border-radius:22px;box-shadow:var(--shadow);padding:10px;
+  max-height:560px;overflow:auto;overscroll-behavior:contain}
+.conv{display:flex;gap:11px;align-items:center;width:100%;text-align:left;background:none;border:none;
+  padding:11px;border-radius:14px}
+.conv.on{background:var(--amber-soft)}
+.conv .last{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.chat-pane{background:var(--card);border-radius:22px;box-shadow:var(--shadow);display:flex;
+  flex-direction:column;min-height:440px;max-height:560px}
+.chat-head{padding:15px 19px;border-bottom:1px solid var(--line);display:flex;gap:11px;align-items:center}
+.chat-body{flex:1;overflow:auto;overscroll-behavior:contain;padding:17px 19px;display:flex;flex-direction:column;gap:9px}
+.bubble{max-width:72%;padding:9px 15px;border-radius:18px;font-size:15px;word-break:break-word}
+.bubble.mine{align-self:flex-end;background:var(--teal);color:var(--on-dark);border-bottom-right-radius:6px}
+.bubble.theirs{align-self:flex-start;background:var(--paper);border-bottom-left-radius:6px}
+.chat-form{display:flex;gap:9px;padding:13px 15px;border-top:1px solid var(--line)}
+.chat-form input{flex:1;border-radius:999px;padding:10px 17px}
+
+/* ---------- 表单 / 弹窗 ---------- */
+.panel{max-width:560px;margin:22px auto;background:var(--card);border-radius:24px;padding:28px;
+  box-shadow:var(--shadow)}
+.panel h2{font-family:var(--font-display);margin:0 0 4px;font-size:26px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tag-pick{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.color-pick{display:flex;gap:9px;margin-top:6px}
+.color-dot{width:32px;height:32px;border-radius:50%;border:3px solid transparent;padding:0}
+.color-dot.on{border-color:var(--ink)}
+.modal-bg{position:fixed;inset:0;background:var(--scrim);z-index:60;display:none;
+  align-items:flex-end;justify-content:center}
+.modal-bg.on{display:flex}
+.modal{background:var(--card);width:min(560px,100%);max-height:88vh;overflow:auto;overscroll-behavior:contain;
+  border-radius:26px 26px 0 0;padding:26px;animation:rise .3s ease both}
+@media(min-width:640px){.modal-bg{align-items:center}.modal{border-radius:26px}}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(16px);z-index:80;
+  background:var(--ink);color:var(--on-dark);padding:11px 22px;border-radius:999px;font-size:14.5px;opacity:0;
+  pointer-events:none;transition:opacity .25s,transform .25s;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%)}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text-align:center;
+  padding:26px 18px 110px}
+.safety{background:var(--amber-soft);border-radius:16px;padding:13px 17px;font-size:13.5px;color:var(--safety-ink);margin:18px 0}
+
+/* ---------- 手机底栏 ---------- */
+.bottom-nav{display:none}
+@media(max-width:760px){
+  .nav{display:none}
+  .hero-in{grid-template-columns:minmax(0,1fr);padding-top:30px}
+  .scene{max-width:420px;margin:0 auto}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .filters .search{width:100%;margin-left:0}
+  .msg-layout{grid-template-columns:minmax(0,1fr)}
+  .conv-list{max-height:210px}
+  .two{grid-template-columns:1fr}
+  .bottom-nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:50;
+    background:var(--bottom-bg);backdrop-filter:blur(10px);border-top:1px solid var(--line);
+    padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .bottom-nav button{flex:1;background:none;border:none;color:var(--muted);font-size:12.5px;
+    padding:7px 0 5px;border-radius:12px;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .bottom-nav button.on{color:var(--teal-dark);font-weight:700}
+  .bottom-nav .badge{top:0;right:calc(50% - 22px)}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <button class="logo" onclick="show('plaza')" aria-label="点亮首页">
+      <svg width="26" height="34" viewBox="0 0 26 34" aria-hidden="true">
+        <path class="flame" d="M13 1 C16 6 18 9 18 13 a5 5 0 1 1 -10 0 C8 9 10 6 13 1Z" fill="#e8a33d"/>
+        <rect x="7" y="20" width="12" height="12" rx="3" fill="#2e6f73"/>
+      </svg>点亮
+    </button>
+    <nav class="nav" id="topNav"></nav>
+    <div class="top-actions" id="topActions"></div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-in">
+    <div>
+      <h1>在云野，遇见同行的人</h1>
+      <p>光遇玩家的交友社区：广场上找固玩和搭子，社区里发动态，点亮蜡烛随机遇见一个旅人。三种玩法，一个网站。</p>
+      <div class="hero-cta">
+        <button class="btn btn-amber" onclick="show('match')">点亮蜡烛，随机遇见</button>
+        <button class="btn btn-ghost" onclick="show('plaza')">去广场找搭子</button>
+      </div>
+      <div class="hero-stats">
+        <span><b id="statUsers">0</b> 位旅人</span>
+        <span><b id="statPosts">0</b> 条动态</span>
+        <span>国服玩家社区</span>
+      </div>
+    </div>
+    <svg class="scene" viewBox="0 0 480 330" role="img" aria-label="云海之上，一位旅人举着蜡烛">
+      <circle cx="392" cy="62" r="34" fill="#f7e3bd"/>
+      <circle cx="392" cy="62" r="48" fill="#f7e3bd" opacity=".35"/>
+      <g fill="#ffffff" opacity=".9">
+        <ellipse cx="110" cy="86" rx="72" ry="24"/><ellipse cx="150" cy="70" rx="46" ry="20"/>
+        <ellipse cx="330" cy="128" rx="84" ry="26"/><ellipse cx="60" cy="168" rx="58" ry="19"/>
+      </g>
+      <path d="M0 252 Q120 196 240 238 T480 226 V330 H0 Z" fill="#b9d6de"/>
+      <path d="M0 286 Q150 240 300 276 T480 268 V330 H0 Z" fill="#2e6f73" opacity=".82"/>
+      <g class="float-slow">
+        <path d="M240 148 L214 238 Q240 250 266 238 Z" fill="#22333b"/>
+        <circle cx="240" cy="136" r="15" fill="#f2e4c8"/>
+        <path d="M225 134 Q240 112 255 134 Q240 125 225 134Z" fill="#22333b"/>
+        <path d="M252 178 Q280 170 290 152" stroke="#22333b" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <circle cx="292" cy="124" r="19" fill="#e8a33d" opacity=".16"/>
+        <rect x="288" y="132" width="9" height="15" rx="2.5" fill="#fffdf7"/>
+        <path class="flame" d="M292.5 112 C296 119 297.5 122 297.5 126 a5 5 0 1 1 -10 0 C287.5 122 289 119 292.5 112Z" fill="#e8a33d"/>
+      </g>
+      <g fill="#e8a33d">
+        <circle cx="150" cy="196" r="3.2"/><circle cx="352" cy="190" r="2.6"/>
+        <circle cx="404" cy="232" r="3"/><circle cx="88" cy="226" r="2.4"/>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<main>
+  <!-- 广场 -->
+  <section class="view" id="view-plaza">
+    <div class="section-head"><h2>搭子广场</h2><span>每张卡都是一位旅人，复制好友码就能去游戏里加</span></div>
+    <div class="filters" id="tagFilters"></div>
+    <div class="grid" id="cardGrid"></div>
+  </section>
+
+  <!-- 随机遇见 -->
+  <section class="view" id="view-match">
+    <div class="match-wrap">
+      <div class="section-head" style="justify-content:center"><h2>随机遇见</h2></div>
+      <p class="hint">点亮蜡烛，遇见一位有缘的旅人。优先同平台，方便直接加好友。</p>
+      <button class="candle-btn" id="matchBtn" onclick="doMatch()">
+        <svg width="34" height="46" viewBox="0 0 26 34" aria-hidden="true">
+          <path class="flame" d="M13 1 C16 6 18 9 18 13 a5 5 0 1 1 -10 0 C8 9 10 6 13 1Z" fill="#e8a33d"/>
+          <rect x="7" y="20" width="12" height="12" rx="3" fill="#2e6f73"/>
+        </svg>
+        点亮蜡烛
+      </button>
+      <div id="matchResult"></div>
+    </div>
+  </section>
+
+  <!-- 社区 -->
+  <section class="view" id="view-community">
+    <div class="feed">
+      <div class="section-head"><h2>社区动态</h2><span>跑图组队、风景、日常，都可以发在这里</span></div>
+      <div id="composer"></div>
+      <div id="postList"></div>
+    </div>
+  </section>
+
+  <!-- 私信 -->
+  <section class="view" id="view-messages">
+    <div class="section-head"><h2>私信</h2><span>聊好了，就去游戏里牵手吧</span></div>
+    <div id="msgArea"></div>
+  </section>
+
+  <!-- 我的 -->
+  <section class="view" id="view-me">
+    <div id="meArea"></div>
+  </section>
+</main>
+
+<footer>
+  点亮 · 光遇玩家交友社区（非官方，与网易、thatgamecompany 无关）<br>
+  交友请只交换游戏好友码，不要留手机号和微信，保护好自己。
+</footer>
+
+<nav class="bottom-nav" id="bottomNav"></nav>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalBody"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const TAGS=["固玩","监护","崽崽","跑图搭子","互心互火","弹琴","拍照","萌新求带","带萌新","献祭搭子"];
+const PLATFORMS=["iOS","安卓官服","安卓渠道服","PC","Switch"];
+const COLORS=["#2e6f73","#d96f4e","#e8a33d","#5b5f97","#8a7ca8","#3f7d5c","#b3402e","#33586e"];
+const VIEWS=[["plaza","广场"],["match","随机遇见"],["community","社区"],["messages","私信"],["me","我的"]];
+let me=null, unread=0, curView="plaza";
+let filterTag="", filterPlatform="", filterQ="";
+let matchedIds=[], chatWith=null, chatTimer=null;
+let pickedTags=new Set(), pickedColor=COLORS[0], authMode="login";
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("on");
+  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2600);}
+async function api(path,opts={}){
+  const r=await fetch(path,{headers:{"Content-Type":"application/json"},...opts});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(data.error||"出错了，再试一次");
+  return data;
+}
+const post=(path,body)=>api(path,{method:"POST",body:JSON.stringify(body||{})});
+function timeAgo(ts){const d=Date.now()/1000-ts;
+  if(d<60)return"刚刚"; if(d<3600)return Math.floor(d/60)+" 分钟前";
+  if(d<86400)return Math.floor(d/3600)+" 小时前"; return Math.floor(d/86400)+" 天前";}
+function avatar(u,cls=""){return `<div class="avatar ${cls}" style="background:${esc(u.avatar_color)}">${esc((u.nickname||"?")[0])}</div>`;}
+function metaLine(u){return `${esc(u.platform)} · ${u.wings} 翼${u.online_time?" · "+esc(u.online_time):""}`;}
+function tagHtml(u){return u.tags.length?`<div class="tags">${u.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>`:"";}
+
+function cardHtml(u,extra=""){
+  const followBtn=u.is_me?"":`<button class="btn ${u.is_following?"btn-ghost":"btn-primary"} btn-small"
+    onclick="toggleFollow(${u.id},this)">${u.is_following?"已关注":"关注"}</button>`;
+  const dmBtn=u.is_me?"":`<button class="btn btn-ghost btn-small" onclick="openChat(${u.id},'${esc(u.nickname)}')">私信</button>`;
+  return `<article class="card">
+    <div class="card-top">${avatar(u)}
+      <div><h3>${esc(u.nickname)}${u.is_me?' <span class="hint">（我）</span>':""}</h3>
+      <div class="card-meta">${metaLine(u)}</div></div>
+    </div>
+    ${tagHtml(u)}
+    <p class="intro">${esc(u.intro)||"这位旅人还没写介绍。"}</p>
+    ${u.friend_code?`<div class="code-row"><code>${esc(u.friend_code)}</code>
+      <button class="btn btn-amber btn-small" onclick="copyCode('${esc(u.friend_code)}')">复制好友码</button></div>`:""}
+    <div class="card-actions">${followBtn}${dmBtn}
+      <button class="btn btn-ghost btn-small" onclick="openProfile(${u.id})">看主页</button>
+      ${extra}
+      ${u.is_me?"":`<button class="act" onclick="reportUser(${u.id})" style="margin-left:auto">举报</button>`}
+    </div>
+  </article>`;
+}
+async function copyCode(code){
+  try{await navigator.clipboard.writeText(code);toast("好友码已复制，去游戏里加吧");}
+  catch{toast("复制失败，长按手动复制："+code);}
+}
+async function toggleFollow(id,btn){
+  if(!me)return needLogin();
+  try{const r=await post(`/api/follow/${id}`);
+    btn.textContent=r.following?"已关注":"关注";
+    btn.className=`btn ${r.following?"btn-ghost":"btn-primary"} btn-small`;
+    toast(r.following?"关注成功":"已取消关注");
+  }catch(e){toast(e.message);}
+}
+async function reportUser(id){
+  if(!me)return needLogin();
+  if(!confirm("举报这位旅人？管理员会查看处理。"))return;
+  try{await post("/api/report",{target_type:"user",target_id:id});toast("已举报，谢谢你维护社区");}
+  catch(e){toast(e.message);}
+}
+function needLogin(){toast("先登录一下");show("me");}
+
+/* ---------- 导航 ---------- */
+function renderNav(){
+  const html=VIEWS.map(([v,name])=>`<button class="${curView===v?"on":""}" onclick="show('${v}')">${name}
+    ${v==="messages"&&unread?`<span class="badge">${unread}</span>`:""}</button>`).join("");
+  $("#topNav").innerHTML=html;
+  $("#bottomNav").innerHTML=VIEWS.map(([v,name])=>`<button class="${curView===v?"on":""}" onclick="show('${v}')">${name}
+    ${v==="messages"&&unread?`<span class="badge">${unread}</span>`:""}</button>`).join("");
+  $("#topActions").innerHTML=me
+    ?`${avatar(me,"sm")}<button class="btn btn-ghost btn-small" onclick="logout()">退出</button>`
+    :`<button class="btn btn-primary btn-small" onclick="show('me')">登录 / 注册</button>`;
+}
+function show(view,scroll=true){
+  curView=view;
+  document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on",el.id==="view-"+view));
+  document.querySelector(".hero").style.display=view==="plaza"?"":"none";
+  renderNav();
+  if(view==="plaza")loadCards();
+  if(view==="community")loadPosts();
+  if(view==="messages")loadConversations();
+  if(view==="me")renderMe();
+  if(scroll)window.scrollTo({top:0,behavior:"smooth"});
+}
+
+/* ---------- 广场 ---------- */
+function renderFilters(){
+  $("#tagFilters").innerHTML=
+    `<button class="chip ${!filterTag?"on":""}" onclick="setTag('')">全部</button>`+
+    TAGS.map(t=>`<button class="chip ${filterTag===t?"on":""}" onclick="setTag('${t}')">${t}</button>`).join("")+
+    `<select onchange="filterPlatform=this.value;loadCards()" aria-label="按平台筛选">
+       <option value="">全部平台</option>
+       ${PLATFORMS.map(p=>`<option ${filterPlatform===p?"selected":""}>${p}</option>`).join("")}
+     </select>
+     <input class="search" placeholder="搜昵称或介绍" value="${esc(filterQ)}"
+       oninput="filterQ=this.value;clearTimeout(this._h);this._h=setTimeout(loadCards,350)">`;
+}
+function setTag(t){filterTag=t;renderFilters();loadCards();}
+async function loadCards(){
+  renderFilters();
+  const q=new URLSearchParams({tag:filterTag,platform:filterPlatform,q:filterQ});
+  try{
+    const {cards}=await api("/api/cards?"+q);
+    $("#cardGrid").innerHTML=cards.length?cards.map(u=>cardHtml(u)).join("")
+      :`<div class="empty" style="grid-column:1/-1"><div class="big">这里还很安静</div>
+        没有符合条件的旅人，换个标签看看，或者注册成为第一个发卡的人。</div>`;
+  }catch(e){toast(e.message);}
+}
+
+/* ---------- 随机遇见 ---------- */
+async function doMatch(){
+  if(!me)return needLogin();
+  const btn=$("#matchBtn");btn.disabled=true;
+  try{
+    const {user,message}=await api("/api/match?exclude="+matchedIds.join(","));
+    if(!user){
+      $("#matchResult").innerHTML=`<div class="empty"><div class="big">蜡烛的光里暂时没人</div>${esc(message||"")}</div>`;
+      matchedIds=[];
+    }else{
+      matchedIds.push(user.id);
+      $("#matchResult").innerHTML=`<div class="match-result">${cardHtml(user,
+        `<button class="btn btn-amber btn-small" onclick="doMatch()">再遇一个</button>`)}</div>`;
+    }
+  }catch(e){toast(e.message);}
+  btn.disabled=false;
+}
+
+/* ---------- 社区 ---------- */
+function renderComposer(){
+  $("#composer").innerHTML=me?`
+    <div class="composer">
+      <textarea id="postInput" maxlength="500" placeholder="今晚跑图缺搭子？霞谷的日落？写下来吧…"></textarea>
+      <div class="row"><span class="hint">不要留手机号，只留游戏好友码</span>
+      <button class="btn btn-primary btn-small" onclick="sendPost()">发动态</button></div>
+    </div>`
+    :`<div class="safety">登录后就能发动态、评论和私信。<button class="btn btn-primary btn-small" onclick="show('me')" style="margin-left:8px">去登录</button></div>`;
+}
+function postHtml(p){
+  return `<article class="post" id="post-${p.id}">
+    <div class="post-head">${avatar(p.author,"sm")}
+      <div><h3>${esc(p.author.nickname)}</h3>
+      <div class="post-time">${metaLine(p.author)} · ${timeAgo(p.created_at)}</div></div>
+      ${p.is_mine?`<button class="act" style="margin-left:auto" onclick="deletePost(${p.id})">删除</button>`:""}
+    </div>
+    <p class="post-body">${esc(p.content)}</p>
+    <div class="post-actions">
+      <button class="act ${p.liked?"liked":""}" onclick="toggleLike(${p.id},this)">♥ <span>${p.likes}</span></button>
+      <button class="act" onclick="toggleComments(${p.id})">评论 ${p.comments}</button>
+      ${p.author.is_me?"":`<button class="act" onclick="openChat(${p.author.id},'${esc(p.author.nickname)}')">私信作者</button>`}
+      <button class="act" onclick="openProfile(${p.author.id})">看主页</button>
+    </div>
+    <div class="comments" id="comments-${p.id}"></div>
+  </article>`;
+}
+async function loadPosts(){
+  renderComposer();
+  try{
+    const {posts}=await api("/api/posts");
+    $("#postList").innerHTML=posts.length?posts.map(postHtml).join("")
+      :`<div class="empty"><div class="big">还没有动态</div>发第一条吧，今晚的云野一定很热闹。</div>`;
+  }catch(e){toast(e.message);}
+}
+async function sendPost(){
+  const content=$("#postInput").value.trim();
+  if(!content)return toast("写点什么再发");
+  try{await post("/api/posts",{content});toast("动态已发布");loadPosts();loadStats();}
+  catch(e){toast(e.message);}
+}
+async function deletePost(id){
+  if(!confirm("删掉这条动态？"))return;
+  try{await api(`/api/posts/${id}`,{method:"DELETE"});toast("已删除");loadPosts();}
+  catch(e){toast(e.message);}
+}
+async function toggleLike(id,btn){
+  if(!me)return needLogin();
+  try{const r=await post(`/api/posts/${id}/like`);
+    btn.classList.toggle("liked",r.liked);btn.querySelector("span").textContent=r.likes;
+  }catch(e){toast(e.message);}
+}
+async function toggleComments(id){
+  const box=$("#comments-"+id);
+  if(box.classList.contains("on")){box.classList.remove("on");return;}
+  box.classList.add("on");box.innerHTML='<p class="hint">加载中…</p>';
+  try{
+    const {comments}=await api(`/api/posts/${id}/comments`);
+    box.innerHTML=(comments.length?comments.map(c=>`
+      <div class="comment">${avatar(c.author,"sm")}
+        <div><b>${esc(c.author.nickname)}</b> <span class="hint">${timeAgo(c.created_at)}</span>
+        <div>${esc(c.content)}</div></div></div>`).join("")
+      :'<p class="hint">还没有评论，来抢沙发。</p>')+
+      (me?`<div class="comment-form"><input id="ci-${id}" maxlength="300" placeholder="写评论…"
+        onkeydown="if(event.key==='Enter')sendComment(${id})">
+        <button class="btn btn-primary btn-small" onclick="sendComment(${id})">发送</button></div>`
+        :'<p class="hint">登录后可以评论。</p>');
+  }catch(e){toast(e.message);}
+}
+async function sendComment(id){
+  const input=$("#ci-"+id),content=input.value.trim();
+  if(!content)return;
+  try{await post(`/api/posts/${id}/comments`,{content});
+    const box=$("#comments-"+id);box.classList.remove("on");toggleComments(id);
+  }catch(e){toast(e.message);}
+}
+
+/* ---------- 私信 ---------- */
+async function loadConversations(){
+  const area=$("#msgArea");
+  if(!me){area.innerHTML=`<div class="empty"><div class="big">登录后看私信</div>
+    <button class="btn btn-primary" onclick="show('me')">去登录</button></div>`;return;}
+  try{
+    const {conversations}=await api("/api/conversations");
+    area.innerHTML=`<div class="msg-layout">
+      <div class="conv-list">${conversations.length?conversations.map(c=>`
+        <button class="conv ${chatWith===c.user.id?"on":""}" onclick="openChat(${c.user.id},'${esc(c.user.nickname)}')">
+          ${avatar(c.user,"sm")}
+          <span><b>${esc(c.user.nickname)}</b>${c.unread?` <span class="tag">${c.unread} 条新</span>`:""}
+          <div class="last">${esc(c.last)}</div></span>
+        </button>`).join("")
+        :'<p class="hint" style="padding:14px">还没有私信。去广场找个搭子，点「私信」聊聊吧。</p>'}
+      </div>
+      <div class="chat-pane" id="chatPane">
+        <div class="empty"><div class="big">选一个对话</div>或者去广场认识新朋友。</div>
+      </div>
+    </div>`;
+    if(chatWith)renderChat();
+  }catch(e){toast(e.message);}
+}
+function openChat(id,nickname){
+  if(!me)return needLogin();
+  chatWith=id;chatWithName=nickname;
+  show("messages");
+}
+let chatWithName="";
+async function renderChat(){
+  const pane=$("#chatPane");if(!pane||!chatWith)return;
+  try{
+    const {messages}=await api(`/api/messages/${chatWith}`);
+    pane.innerHTML=`
+      <div class="chat-head"><b>${esc(chatWithName)}</b>
+        <button class="act" style="margin-left:auto" onclick="openProfile(${chatWith})">看主页</button></div>
+      <div class="chat-body" id="chatBody">
+        ${messages.length?messages.map(m=>`<div class="bubble ${m.mine?"mine":"theirs"}">${esc(m.content)}</div>`).join("")
+          :'<p class="hint" style="text-align:center">打个招呼吧，比如「今晚一起跑图吗？」</p>'}
+      </div>
+      <div class="chat-form">
+        <input id="chatInput" maxlength="500" placeholder="发私信…" onkeydown="if(event.key==='Enter')sendMsg()">
+        <button class="btn btn-primary btn-small" onclick="sendMsg()">发送</button>
+      </div>`;
+    const body=$("#chatBody");body.scrollTop=body.scrollHeight;
+    refreshMe();
+  }catch(e){toast(e.message);}
+}
+async function sendMsg(){
+  const input=$("#chatInput"),content=input.value.trim();
+  if(!content)return;
+  try{await post(`/api/messages/${chatWith}`,{content});input.value="";renderChat();}
+  catch(e){toast(e.message);}
+}
+
+/* ---------- 主页弹窗 ---------- */
+async function openProfile(id){
+  try{
+    const {user,posts}=await api(`/api/users/${id}`);
+    $("#modalBody").innerHTML=`
+      <div style="display:flex;gap:16px;align-items:center">${avatar(user,"lg")}
+        <div><h2 style="margin:0;font-family:var(--font-display)">${esc(user.nickname)}</h2>
+        <div class="card-meta">${metaLine(user)}</div>
+        <div class="card-meta">${user.followers} 人关注 · 关注了 ${user.following_count} 人</div></div>
+      </div>
+      ${tagHtml(user)}
+      <p class="intro" style="min-height:0">${esc(user.intro)||"这位旅人还没写介绍。"}</p>
+      ${user.friend_code?`<div class="code-row"><code>${esc(user.friend_code)}</code>
+        <button class="btn btn-amber btn-small" onclick="copyCode('${esc(user.friend_code)}')">复制好友码</button></div>`:""}
+      ${user.is_me?"":`<div class="card-actions">
+        <button class="btn ${user.is_following?"btn-ghost":"btn-primary"} btn-small"
+          onclick="toggleFollow(${user.id},this)">${user.is_following?"已关注":"关注"}</button>
+        <button class="btn btn-ghost btn-small" onclick="closeModal();openChat(${user.id},'${esc(user.nickname)}')">私信</button>
+        <button class="btn btn-ghost btn-small" onclick="toggleBlock(${user.id},this)">${user.is_blocked?"解除拉黑":"拉黑"}</button>
+        <button class="act" onclick="reportUser(${user.id})">举报</button>
+      </div>`}
+      <h3 style="font-family:var(--font-display);margin:24px 0 12px">Ta 的动态</h3>
+      ${posts.length?posts.map(postHtml).join(""):'<p class="hint">还没有发过动态。</p>'}
+      <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:8px" onclick="closeModal()">关闭</button>`;
+    $("#modalBg").classList.add("on");
+  }catch(e){toast(e.message);}
+}
+function closeModal(){$("#modalBg").classList.remove("on");}
+async function toggleBlock(id,btn){
+  if(!me)return needLogin();
+  try{const r=await post(`/api/block/${id}`);
+    btn.textContent=r.blocked?"解除拉黑":"拉黑";
+    toast(r.blocked?"已拉黑，对方将无法私信你":"已解除拉黑");
+  }catch(e){toast(e.message);}
+}
+
+/* ---------- 我的 / 登录注册 ---------- */
+function profileFields(u={}){
+  pickedTags=new Set(u.tags||[]);pickedColor=u.avatar_color||COLORS[0];
+  return `
+    <label>游戏昵称</label><input id="f-nickname" maxlength="20" value="${esc(u.nickname||"")}" placeholder="比如：云野的风">
+    <div class="two">
+      <div><label>平台</label><select id="f-platform">
+        ${PLATFORMS.map(p=>`<option ${u.platform===p?"selected":""}>${p}</option>`).join("")}</select></div>
+      <div><label>几翼（0-15）</label><input id="f-wings" type="number" min="0" max="15" value="${u.wings??0}"></div>
+    </div>
+    <label>常在线时段</label><input id="f-online" maxlength="30" value="${esc(u.online_time||"")}" placeholder="比如：晚上 8 点后">
+    <label>想找什么（最多选 4 个）</label>
+    <div class="tag-pick" id="tagPick">${TAGS.map(t=>
+      `<button type="button" class="chip ${pickedTags.has(t)?"on":""}" onclick="pickTag('${t}',this)">${t}</button>`).join("")}</div>
+    <label>一句话介绍</label>
+    <textarea id="f-intro" maxlength="200" placeholder="你的玩法、性格、想找什么样的搭子…">${esc(u.intro||"")}</textarea>
+    <label>游戏好友码（别人复制后去游戏里加你）</label>
+    <input id="f-code" maxlength="64" value="${esc(u.friend_code||"")}" placeholder="粘贴你的光遇好友码或链接">
+    <label>头像颜色</label>
+    <div class="color-pick">${COLORS.map(c=>
+      `<button type="button" class="color-dot ${pickedColor===c?"on":""}" style="background:${c}"
+        onclick="pickColor('${c}',this)" aria-label="选颜色"></button>`).join("")}</div>`;
+}
+function pickTag(t,btn){
+  if(pickedTags.has(t)){pickedTags.delete(t);btn.classList.remove("on");}
+  else if(pickedTags.size>=4){toast("最多选 4 个");}
+  else{pickedTags.add(t);btn.classList.add("on");}
+}
+function pickColor(c,btn){
+  pickedColor=c;
+  document.querySelectorAll(".color-dot").forEach(d=>d.classList.remove("on"));
+  btn.classList.add("on");
+}
+function collectProfile(){
+  return {nickname:$("#f-nickname").value,platform:$("#f-platform").value,
+    wings:$("#f-wings").value,online_time:$("#f-online").value,
+    tags:[...pickedTags],intro:$("#f-intro").value,
+    friend_code:$("#f-code").value,avatar_color:pickedColor};
+}
+function renderMe(){
+  const area=$("#meArea");
+  if(me){
+    area.innerHTML=`<div class="panel">
+      <div style="display:flex;gap:15px;align-items:center">${avatar(me,"lg")}
+        <div><h2>${esc(me.nickname)}</h2>
+        <div class="card-meta">${metaLine(me)} · ${me.followers} 人关注你</div></div></div>
+      <div class="safety">这就是你的交友卡，会出现在广场里，也会被随机遇见抽到。改完记得保存。</div>
+      ${profileFields(me)}
+      <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:22px" onclick="saveProfile()">保存交友卡</button>
+      <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="logout()">退出登录</button>
+    </div>`;
+    return;
+  }
+  area.innerHTML=`<div class="panel">
+    <h2>${authMode==="login"?"欢迎回来，旅人":"点亮你的蜡烛"}</h2>
+    <p class="hint">${authMode==="login"?"登录后找搭子、发动态、私信聊天。":"注册一个账号，你的交友卡就会出现在广场里。"}</p>
+    <label>用户名（3-20 位字母数字）</label><input id="a-username" autocomplete="username">
+    <label>密码（至少 6 位）</label><input id="a-password" type="password" autocomplete="${authMode==="login"?"current-password":"new-password"}">
+    ${authMode==="register"?profileFields():''}
+    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:22px" onclick="doAuth()">
+      ${authMode==="login"?"登录":"注册并发布交友卡"}</button>
+    <p class="hint" style="text-align:center;margin-top:16px">
+      ${authMode==="login"?'还没有账号？<a href="#" onclick="authMode=\'register\';renderMe();return false">去注册</a>'
+        :'已经有账号？<a href="#" onclick="authMode=\'login\';renderMe();return false">去登录</a>'}
+    </p>
+    <div class="safety">安全提醒：这里只需要用户名和密码，不要用游戏账号密码，也不要在资料里留手机号和微信。</div>
+  </div>`;
+}
+async function doAuth(){
+  const username=$("#a-username").value.trim(),password=$("#a-password").value;
+  try{
+    const body=authMode==="register"?{username,password,...collectProfile()}:{username,password};
+    const {user}=await post(`/api/${authMode}`,body);
+    me=user;renderNav();
+    toast(authMode==="register"?"注册成功，你的卡已经上广场了":"登录成功");
+    show("plaza");loadStats();
+  }catch(e){toast(e.message);}
+}
+async function saveProfile(){
+  try{const {user}=await post("/api/me",collectProfile());
+    me=user;renderNav();toast("交友卡已保存");renderMe();
+  }catch(e){toast(e.message);}
+}
+async function logout(){
+  await post("/api/logout").catch(()=>{});
+  me=null;unread=0;chatWith=null;renderNav();show("plaza");toast("已退出");
+}
+
+/* ---------- 启动 ---------- */
+async function refreshMe(){
+  try{const r=await api("/api/me");me=r.user;unread=r.unread||0;renderNav();}
+  catch{/* ignore */}
+}
+async function loadStats(){
+  try{const s=await api("/api/stats");
+    $("#statUsers").textContent=s.users;$("#statPosts").textContent=s.posts;
+  }catch{/* ignore */}
+}
+refreshMe().then(()=>{show("plaza",false);loadStats();});
+setInterval(refreshMe,60000);
+</script>
+</body>
+</html>
