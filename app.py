@@ -28,6 +28,8 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
 
 # 简单限流：key -> [时间戳...]
 _rate = {}
+# 匿名只读响应缓存：key -> (过期时间, bytes)
+_cache = {}
 
 
 def rate_ok(key, limit, window):
@@ -42,9 +44,12 @@ def rate_ok(key, limit, window):
 
 
 def db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA busy_timeout=5000")
     return conn
 
 
@@ -109,6 +114,12 @@ def init_db():
             created_at INTEGER NOT NULL,
             read_at INTEGER
         );
+        CREATE INDEX IF NOT EXISTS idx_posts_created ON posts(id DESC);
+        CREATE INDEX IF NOT EXISTS idx_comments_post ON comments(post_id);
+        CREATE INDEX IF NOT EXISTS idx_likes_post ON likes(post_id);
+        CREATE INDEX IF NOT EXISTS idx_follows_followee ON follows(followee_id);
+        CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(sender_id, receiver_id);
+        CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages(receiver_id, read_at);
         CREATE TABLE IF NOT EXISTS reports(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             reporter_id INTEGER,
@@ -214,40 +225,73 @@ def clean_profile(data):
     }
 
 
+def public_users(conn, rows, viewer_id=None):
+    """批量组装用户卡片：一次查完关注数/关注状态，避免逐人查库（N+1）。"""
+    rows = list(rows)
+    if not rows:
+        return []
+    ids = [r["id"] for r in rows]
+    marks = ",".join("?" * len(ids))
+    followers = {r["followee_id"]: r["c"] for r in conn.execute(
+        f"SELECT followee_id, COUNT(*) c FROM follows WHERE followee_id IN ({marks}) GROUP BY followee_id", ids)}
+    following_counts = {r["follower_id"]: r["c"] for r in conn.execute(
+        f"SELECT follower_id, COUNT(*) c FROM follows WHERE follower_id IN ({marks}) GROUP BY follower_id", ids)}
+    following_set, blocked_set = set(), set()
+    if viewer_id:
+        following_set = {r["followee_id"] for r in conn.execute(
+            f"SELECT followee_id FROM follows WHERE follower_id=? AND followee_id IN ({marks})",
+            [viewer_id] + ids)}
+        blocked_set = {r["blocked_id"] for r in conn.execute(
+            f"SELECT blocked_id FROM blocks WHERE blocker_id=? AND blocked_id IN ({marks})",
+            [viewer_id] + ids)}
+    return [{
+        "id": r["id"], "nickname": r["nickname"], "platform": r["platform"],
+        "wings": r["wings"], "online_time": r["online_time"],
+        "tags": json.loads(r["tags"]), "intro": r["intro"],
+        "friend_code": r["friend_code"], "avatar_color": r["avatar_color"],
+        "followers": followers.get(r["id"], 0),
+        "following_count": following_counts.get(r["id"], 0),
+        "is_following": r["id"] in following_set,
+        "is_blocked": r["id"] in blocked_set,
+        "is_me": viewer_id == r["id"],
+    } for r in rows]
+
+
 def public_user(conn, row, viewer_id=None):
-    uid = row["id"]
-    following = False
-    blocked = False
-    if viewer_id and viewer_id != uid:
-        following = conn.execute(
-            "SELECT 1 FROM follows WHERE follower_id=? AND followee_id=?", (viewer_id, uid)
-        ).fetchone() is not None
-        blocked = conn.execute(
-            "SELECT 1 FROM blocks WHERE blocker_id=? AND blocked_id=?", (viewer_id, uid)
-        ).fetchone() is not None
-    return {
-        "id": uid, "nickname": row["nickname"], "platform": row["platform"],
-        "wings": row["wings"], "online_time": row["online_time"],
-        "tags": json.loads(row["tags"]), "intro": row["intro"],
-        "friend_code": row["friend_code"], "avatar_color": row["avatar_color"],
-        "followers": conn.execute("SELECT COUNT(*) c FROM follows WHERE followee_id=?", (uid,)).fetchone()["c"],
-        "following_count": conn.execute("SELECT COUNT(*) c FROM follows WHERE follower_id=?", (uid,)).fetchone()["c"],
-        "is_following": following, "is_blocked": blocked,
-        "is_me": viewer_id == uid,
-    }
+    return public_users(conn, [row], viewer_id)[0]
+
+
+def posts_dict(conn, rows, viewer_id=None):
+    """批量组装动态：作者、点赞数、评论数各一次查询。"""
+    rows = list(rows)
+    if not rows:
+        return []
+    author_ids = list({r["user_id"] for r in rows})
+    marks = ",".join("?" * len(author_ids))
+    authors = {u["id"]: u for u in public_users(conn, conn.execute(
+        f"SELECT * FROM users WHERE id IN ({marks})", author_ids).fetchall(), viewer_id)}
+    post_ids = [r["id"] for r in rows]
+    pmarks = ",".join("?" * len(post_ids))
+    likes = {r["post_id"]: r["c"] for r in conn.execute(
+        f"SELECT post_id, COUNT(*) c FROM likes WHERE post_id IN ({pmarks}) GROUP BY post_id", post_ids)}
+    comments = {r["post_id"]: r["c"] for r in conn.execute(
+        f"SELECT post_id, COUNT(*) c FROM comments WHERE post_id IN ({pmarks}) GROUP BY post_id", post_ids)}
+    liked_set = set()
+    if viewer_id:
+        liked_set = {r["post_id"] for r in conn.execute(
+            f"SELECT post_id FROM likes WHERE user_id=? AND post_id IN ({pmarks})",
+            [viewer_id] + post_ids)}
+    return [{
+        "id": r["id"], "content": r["content"], "created_at": r["created_at"],
+        "author": authors[r["user_id"]],
+        "likes": likes.get(r["id"], 0), "liked": r["id"] in liked_set,
+        "comments": comments.get(r["id"], 0),
+        "is_mine": viewer_id == r["user_id"],
+    } for r in rows]
 
 
 def post_dict(conn, row, viewer_id=None):
-    author = conn.execute("SELECT * FROM users WHERE id=?", (row["user_id"],)).fetchone()
-    return {
-        "id": row["id"], "content": row["content"], "created_at": row["created_at"],
-        "author": public_user(conn, author, viewer_id),
-        "likes": conn.execute("SELECT COUNT(*) c FROM likes WHERE post_id=?", (row["id"],)).fetchone()["c"],
-        "liked": bool(viewer_id and conn.execute(
-            "SELECT 1 FROM likes WHERE post_id=? AND user_id=?", (row["id"], viewer_id)).fetchone()),
-        "comments": conn.execute("SELECT COUNT(*) c FROM comments WHERE post_id=?", (row["id"],)).fetchone()["c"],
-        "is_mine": viewer_id == row["user_id"],
-    }
+    return posts_dict(conn, [row], viewer_id)[0]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -262,6 +306,20 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         for k, v in (extra_headers or {}).items():
             self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def send_cached(self, key, producer, ttl=5):
+        now = time.time()
+        hit = _cache.get(key)
+        if hit and hit[0] > now:
+            body = hit[1]
+        else:
+            body = json.dumps(producer(), ensure_ascii=False).encode()
+            _cache[key] = (now + ttl, body)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
@@ -333,7 +391,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"user": public_user(conn, me, my_id), "unread": unread})
 
         if path == "/api/stats":
-            return self.send_json({
+            return self.send_cached("stats", lambda: {
                 "users": conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"],
                 "posts": conn.execute("SELECT COUNT(*) c FROM posts").fetchone()["c"],
             })
@@ -342,22 +400,30 @@ class Handler(BaseHTTPRequestHandler):
             tag = qs.get("tag", [""])[0]
             platform = qs.get("platform", [""])[0]
             q = qs.get("q", [""])[0].strip()
-            rows = conn.execute("SELECT * FROM users ORDER BY last_seen DESC, id DESC LIMIT 200").fetchall()
-            cards = []
-            for row in rows:
-                if platform and row["platform"] != platform:
-                    continue
-                tags = json.loads(row["tags"])
-                if tag and tag not in tags:
-                    continue
-                if q and q not in row["nickname"] and q not in row["intro"]:
-                    continue
-                if my_id and conn.execute(
-                        "SELECT 1 FROM blocks WHERE blocker_id=? AND blocked_id=?",
-                        (my_id, row["id"])).fetchone():
-                    continue
-                cards.append(public_user(conn, row, my_id))
-            return self.send_json({"cards": cards})
+
+            def compute_cards():
+                rows = conn.execute(
+                    "SELECT * FROM users ORDER BY last_seen DESC, id DESC LIMIT 200").fetchall()
+                picked = []
+                for row in rows:
+                    if platform and row["platform"] != platform:
+                        continue
+                    if tag and tag not in json.loads(row["tags"]):
+                        continue
+                    if q and q not in row["nickname"] and q not in row["intro"]:
+                        continue
+                    if my_id and conn.execute(
+                            "SELECT 1 FROM blocks WHERE blocker_id=? AND blocked_id=?",
+                            (my_id, row["id"])).fetchone():
+                        continue
+                    picked.append(row)
+                    if len(picked) >= 60:
+                        break
+                return {"cards": public_users(conn, picked, my_id)}
+
+            if my_id:
+                return self.send_json(compute_cards())
+            return self.send_cached(f"cards:{tag}:{platform}:{q}", compute_cards)
 
         m = re.fullmatch(r"/api/users/(\d+)", path)
         if m:
@@ -368,7 +434,7 @@ class Handler(BaseHTTPRequestHandler):
                 "SELECT * FROM posts WHERE user_id=? ORDER BY id DESC LIMIT 30", (row["id"],)).fetchall()
             return self.send_json({
                 "user": public_user(conn, row, my_id),
-                "posts": [post_dict(conn, p, my_id) for p in posts],
+                "posts": posts_dict(conn, posts, my_id),
             })
 
         if path == "/api/match":
@@ -393,8 +459,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"user": public_user(conn, chosen, my_id)})
 
         if path == "/api/posts":
-            rows = conn.execute("SELECT * FROM posts ORDER BY id DESC LIMIT 100").fetchall()
-            return self.send_json({"posts": [post_dict(conn, p, my_id) for p in rows]})
+            rows = conn.execute("SELECT * FROM posts ORDER BY id DESC LIMIT 50").fetchall()
+            if my_id:
+                return self.send_json({"posts": posts_dict(conn, rows, my_id)})
+            return self.send_cached("posts", lambda: {"posts": posts_dict(conn, rows, None)})
 
         m = re.fullmatch(r"/api/posts/(\d+)/comments", path)
         if m:
@@ -646,4 +714,9 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     init_db()
     print(f"点亮 running on http://0.0.0.0:{PORT}  db={DB_PATH}")
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    class Server(ThreadingHTTPServer):
+        daemon_threads = True
+        request_queue_size = 256
+        allow_reuse_address = True
+
+    Server(("0.0.0.0", PORT), Handler).serve_forever()
