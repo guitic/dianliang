@@ -453,6 +453,32 @@ def post_dict(conn, row, viewer_id=None):
     return posts_dict(conn, [row], viewer_id)[0]
 
 
+def comments_list(conn, post_id, viewer_id=None):
+    """按时间顺序列出评论；登录用户看不到被自己拉黑或拉黑了自己的人。"""
+    sql = ("SELECT c.* FROM comments c JOIN users u ON u.id=c.user_id "
+           "WHERE c.post_id=? AND u.banned=0")
+    args = [post_id]
+    if viewer_id:
+        sql += (" AND c.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id=?)"
+                " AND c.user_id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id=?)")
+        args += [viewer_id, viewer_id]
+    rows = conn.execute(sql + " ORDER BY c.id", args).fetchall()
+    if not rows:
+        return []
+    author_ids = list({r["user_id"] for r in rows})
+    marks = ",".join("?" * len(author_ids))
+    authors = {u["id"]: u for u in public_users(conn, conn.execute(
+        f"SELECT * FROM users WHERE id IN ({marks})", author_ids).fetchall(), viewer_id)}
+    return [{"id": r["id"], "content": r["content"], "created_at": r["created_at"],
+             "author": authors[r["user_id"]]} for r in rows if r["user_id"] in authors]
+
+
+def blocked_between(conn, a, b):
+    return conn.execute(
+        "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)",
+        (a, b, b, a)).fetchone() is not None
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -637,6 +663,24 @@ class Handler(BaseHTTPRequestHandler):
                 "posts": posts_dict(conn, posts, my_id),
             })
 
+        m = re.fullmatch(r"/api/users/(\d+)/follows", path)
+        if m:
+            uid = int(m.group(1))
+            if not conn.execute("SELECT 1 FROM users WHERE id=?", (uid,)).fetchone():
+                return self.send_json({"error": "这个人不存在"}, 404)
+            followers = conn.execute(
+                "SELECT u.* FROM follows f JOIN users u ON u.id=f.follower_id "
+                "WHERE f.followee_id=? AND u.banned=0 ORDER BY u.last_seen DESC, u.id DESC LIMIT 100",
+                (uid,)).fetchall()
+            following = conn.execute(
+                "SELECT u.* FROM follows f JOIN users u ON u.id=f.followee_id "
+                "WHERE f.follower_id=? AND u.banned=0 ORDER BY u.last_seen DESC, u.id DESC LIMIT 100",
+                (uid,)).fetchall()
+            return self.send_json({
+                "followers": public_users(conn, followers, my_id),
+                "following": public_users(conn, following, my_id),
+            })
+
         if path == "/api/match":
             if not me:
                 return self.send_json({"error": "登录后才能随机遇见"}, 401)
@@ -646,21 +690,25 @@ class Handler(BaseHTTPRequestHandler):
             for row in rows:
                 if row["id"] in exclude:
                     continue
-                if conn.execute("SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) "
-                                "OR (blocker_id=? AND blocked_id=?)",
-                                (my_id, row["id"], row["id"], my_id)).fetchone():
+                if blocked_between(conn, my_id, row["id"]):
                     continue
                 pool.append(row)
             if not pool:
-                return self.send_json({"user": None, "message": "现在还没有其他旅人，晚点再来点亮蜡烛吧"})
+                return self.send_json({"user": None, "pool": 0,
+                                       "message": "现在还没有其他旅人，晚点再来点亮蜡烛吧"})
             chosen = secrets.choice(pool)
-            return self.send_json({"user": public_user(conn, chosen, my_id)})
+            return self.send_json({"user": public_user(conn, chosen, my_id), "pool": len(pool) - 1})
 
         if path == "/api/posts":
             before = qs.get("before", [""])[0]
             q = qs.get("q", [""])[0].strip()
             sql = "SELECT p.* FROM posts p JOIN users u ON u.id=p.user_id WHERE u.banned=0"
             args = []
+            if my_id:
+                # 双向屏蔽：看不到自己拉黑的人，也看不到拉黑了自己的人
+                sql += (" AND p.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id=?)"
+                        " AND p.user_id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id=?)")
+                args += [my_id, my_id]
             if before.isdigit():
                 sql += " AND p.id<?"; args.append(int(before))
             if q:
@@ -675,16 +723,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_cached("posts", lambda: {"posts": posts_dict(conn, rows, None),
                                                       "has_more": has_more})
 
+        m = re.fullmatch(r"/api/posts/(\d+)", path)
+        if m:
+            pid = int(m.group(1))
+            row = conn.execute(
+                "SELECT p.* FROM posts p JOIN users u ON u.id=p.user_id WHERE p.id=? AND u.banned=0",
+                (pid,)).fetchone()
+            if not row or (my_id and blocked_between(conn, my_id, row["user_id"])):
+                return self.send_json({"error": "动态不存在或已被删除"}, 404)
+            return self.send_json({
+                "post": post_dict(conn, row, my_id),
+                "comments": comments_list(conn, pid, my_id),
+            })
+
         m = re.fullmatch(r"/api/posts/(\d+)/comments", path)
         if m:
-            rows = conn.execute(
-                "SELECT * FROM comments WHERE post_id=? ORDER BY id", (int(m.group(1)),)).fetchall()
-            out = []
-            for r in rows:
-                author = conn.execute("SELECT * FROM users WHERE id=?", (r["user_id"],)).fetchone()
-                out.append({"id": r["id"], "content": r["content"], "created_at": r["created_at"],
-                            "author": public_user(conn, author, my_id)})
-            return self.send_json({"comments": out})
+            return self.send_json({"comments": comments_list(conn, int(m.group(1)), my_id)})
 
         if path == "/api/notifications":
             if not me:

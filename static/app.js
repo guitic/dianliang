@@ -29,6 +29,7 @@
     me: "我的 · 点亮",
   };
   const DRAFT_KEY = "dianliang:draft";
+  const THEME_KEY = "dianliang:theme";
   const CHAT_POLL_MS = 6000;
   const NOTIF_WORDS = { like: "赞了你的动态", comment: "评论了你的动态", follow: "关注了你" };
 
@@ -48,7 +49,12 @@
     eye: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>',
     eyeOff: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3.2 3.9M6.4 6.7A15.6 15.6 0 0 0 2.5 12S6 18 12 18c1.4 0 2.7-.3 3.9-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
     candle: '<svg viewBox="0 0 64 64" width="54" height="54" fill="none" aria-hidden="true"><path d="M32 8c4 6 6 9.5 6 13.5a6 6 0 1 1-12 0C26 17.5 28 14 32 8Z" fill="#e8a33d"/><rect x="22" y="30" width="20" height="24" rx="6" fill="#2e6f73"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.4 8.4 0 1 0 10.5 10.5Z"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.7-3.4 3.4-5 7-5s6.3 1.6 7 5"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15Z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>',
   };
+  const NOTIF_ICONS = { like: ICONS.heart, comment: ICONS.comment, follow: ICONS.user };
 
   /* ==================== 状态 ==================== */
   const state = {
@@ -70,6 +76,7 @@
     draft: { content: "", image: "" },
     // 随机遇见
     matchedIds: [],
+    matchedUsers: [],
     matching: false,
     // 私信
     chatWith: null,
@@ -133,6 +140,41 @@
     el.className = "toast on " + (type === "err" ? "toast-err" : "toast-ok");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove("on"), 2800);
+  }
+
+  /* ==================== 主题（晨光 / 夜航） ==================== */
+  const THEME_COLOR = { light: "#f6f1e7", dark: "#111a20" };
+  const currentTheme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  function applyTheme(theme, persist = true) {
+    const next = theme === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    document.documentElement.style.colorScheme = next;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", THEME_COLOR[next]);
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, next); } catch { /* 隐私模式忽略 */ }
+    }
+    syncThemeButton();
+  }
+  function syncThemeButton() {
+    const btn = $("#themeBtn");
+    if (!btn) return;
+    const dark = currentTheme() === "dark";
+    btn.innerHTML = dark ? ICONS.sun : ICONS.moon;
+    const label = dark ? "切换到晨光模式" : "切换到夜航模式";
+    btn.setAttribute("aria-label", label);
+    btn.setAttribute("title", label);
+  }
+  function toggleTheme() {
+    applyTheme(currentTheme() === "dark" ? "light" : "dark");
+  }
+  function initTheme() {
+    let saved = null;
+    try { saved = localStorage.getItem(THEME_KEY); } catch { /* ignore */ }
+    if (saved !== "light" && saved !== "dark") {
+      saved = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    applyTheme(saved, false);
   }
 
   /* ==================== API 层 ==================== */
@@ -412,9 +454,22 @@
     return ok;
   }
 
-  async function copyCode(code) {
-    const ok = await copyText(String(code || ""));
+  async function copyCode(btn) {
+    const code = btn && btn.dataset ? (btn.dataset.code || "") : "";
+    const ok = await copyText(String(code));
     toast(ok ? "好友码已复制，去游戏里加吧" : "复制失败，长按手动复制：" + code, ok ? "ok" : "err");
+    if (!ok || !btn || !btn.querySelector) return;
+    const label = btn.querySelector(".copy-label");
+    if (!label) return;
+    if (btn.dataset.label === undefined) btn.dataset.label = label.textContent;
+    label.textContent = "已复制";
+    btn.classList.add("copied");
+    clearTimeout(btn._copyTimer);
+    btn._copyTimer = setTimeout(() => {
+      label.textContent = btn.dataset.label || "复制好友码";
+      delete btn.dataset.label;
+      btn.classList.remove("copied");
+    }, 1600);
   }
 
   function resizeImage(file, max, cb) {
@@ -475,11 +530,13 @@
   function renderTopActions() {
     const box = $("#topActions");
     if (!box) return;
+    const themeBtn = '<button type="button" class="icon-btn" id="themeBtn" data-action="toggle-theme"></button>';
     if (state.me) {
-      box.innerHTML = `<button type="button" class="avatar-btn ${state.curView === "me" ? "on" : ""}" data-action="nav" data-view="me" aria-label="我的主页" title="我的">${avatarHtml(state.me, "sm")}</button>`;
+      box.innerHTML = `${themeBtn}<button type="button" class="avatar-btn ${state.curView === "me" ? "on" : ""}" data-action="nav" data-view="me" aria-label="我的主页" title="我的">${avatarHtml(state.me, "sm")}</button>`;
     } else {
-      box.innerHTML = '<button type="button" class="btn btn-primary btn-small" data-action="nav" data-view="me">登录 / 注册</button>';
+      box.innerHTML = `${themeBtn}<button type="button" class="btn btn-primary btn-small" data-action="nav" data-view="me">登录 / 注册</button>`;
     }
+    syncThemeButton();
   }
 
   function show(view, { scroll = true, updateHash = true } = {}) {
@@ -493,6 +550,8 @@
       }
     }
     state.curView = view;
+    // 切视图时顺手刷新未读数，让红点不必等下一次轮询
+    if (state.me && view !== "notifications") refreshMe();
     $$(".view").forEach((el) => el.classList.toggle("on", el.dataset.view === view));
     const hero = $("#hero");
     if (hero) hero.hidden = view !== "plaza";
@@ -551,16 +610,19 @@
     const dmBtn = isMe ? "" : `<button type="button" class="btn btn-ghost btn-small" data-action="open-chat" data-id="${id}" data-name="${esc(user.nickname)}">私信</button>`;
     const code = user.friend_code
       ? `<div class="code-row"><code title="${esc(user.friend_code)}">${esc(user.friend_code)}</code>
-          <button type="button" class="btn btn-amber btn-small" data-action="copy-code" data-code="${esc(user.friend_code)}">复制好友码</button></div>`
+          <button type="button" class="btn btn-amber btn-small copy-btn" data-action="copy-code" data-code="${esc(user.friend_code)}"><span class="copy-label">复制好友码</span></button></div>`
       : "";
     const openAttrs = isMe
       ? 'class="card card-static"'
-      : `class="card" tabindex="0" role="button" data-action="open-profile" data-id="${id}" aria-label="查看 ${esc(user.nickname)} 的主页"`;
+      : `class="card" data-action="open-profile" data-id="${id}"`;
     return `<article ${openAttrs}>
       ${menu}
-      <div class="card-top">${avatarHtml(user)}
-        <div class="card-id"><h3>${esc(user.nickname)}${isMe ? ' <span class="hint">（我）</span>' : ""}</h3>
-        <div class="card-meta">${metaLine(user)}</div></div>
+      <div class="card-top">
+        <button type="button" class="author-btn" data-action="open-profile" data-id="${id}" aria-label="查看 ${esc(user.nickname)} 的主页"${isMe ? ' tabindex="-1"' : ""}>${avatarHtml(user)}</button>
+        <div class="card-id">
+          <h3 class="card-name"><button type="button" class="author-name" data-action="open-profile" data-id="${id}"${isMe ? ' tabindex="-1"' : ""}>${esc(user.nickname)}</button>${isMe ? ' <span class="hint">（我）</span>' : ""}</h3>
+          <div class="card-meta">${metaLine(user)}</div>
+        </div>
       </div>
       ${tagHtml(user)}
       <p class="intro">${esc(user.intro) || "这位旅人还没写介绍。"}</p>
@@ -618,9 +680,10 @@
         grid.innerHTML = html;
       } else {
         const hasFilter = state.filterTag || state.filterQ;
+        const q = state.filterQ.trim();
         grid.innerHTML = emptyState(
-          hasFilter ? "没有符合条件的旅人" : "这里还很安静",
-          hasFilter ? "换个标签或关键词看看，或者注册成为第一个发卡的人。" : "注册成为第一个发卡的人吧。",
+          hasFilter ? (q ? `没有找到“${q}”` : "没有符合条件的旅人") : "这里还很安静",
+          hasFilter ? "换个标签或关键词看看，或者清除筛选看看全部旅人。" : "注册成为第一个发卡的人吧。",
           hasFilter ? { label: "清除筛选", action: "clear-filters" } : { label: "去发交友卡", action: "nav", view: "me" }
         );
       }
@@ -656,6 +719,21 @@
   const debouncedLoadPosts = debounce(() => loadPosts(), 320);
 
   /* ==================== 随机遇见 ==================== */
+  function matchHistoryHtml() {
+    if (!state.matchedUsers.length) return "";
+    return `<div class="match-history">
+      <span class="hint">今晚遇见过的旅人</span>
+      <div class="history-row">${state.matchedUsers.map((u) =>
+        `<button type="button" class="history-chip" data-action="open-profile" data-id="${Number(u.id)}">${avatarHtml(u, "xs")}<span>${esc(u.nickname)}</span></button>`
+      ).join("")}</div>
+    </div>`;
+  }
+
+  function setMatchCaption(text) {
+    const el = $("#matchCaption");
+    if (el) el.textContent = text;
+  }
+
   async function doMatch() {
     if (!state.me) return needLogin();
     if (state.matching) return;
@@ -671,15 +749,21 @@
     }
     if (label) label.textContent = "点亮中…";
     try {
-      const { user, message } = await api("/api/match?exclude=" + state.matchedIds.join(","));
+      const { user, message, pool } = await api("/api/match?exclude=" + state.matchedIds.join(","));
       if (!result) return;
       if (!user) {
         state.matchedIds = [];
         result.innerHTML = emptyState("蜡烛的光里暂时没人", message || "晚点再来点亮蜡烛吧", { label: "重新点亮", action: "match" });
+        setMatchCaption("今晚的旅人都遇见过了，明天再来吧");
       } else {
         state.matchedIds.push(user.id);
+        state.matchedUsers.push(user);
         result.innerHTML = `<div class="match-result">${cardHtml(user, '<button type="button" class="btn btn-amber btn-small" data-action="match">再遇一个</button>')}</div>`;
+        const rest = Number(pool);
+        setMatchCaption(Number.isFinite(rest) && rest > 0 ? `光里还有 ${rest} 位旅人，继续点亮看看` : "这一圈都遇见过了，明天再来吧");
       }
+      const history = $("#matchHistory");
+      if (history) history.innerHTML = matchHistoryHtml();
     } catch (e) {
       toast(e.message, "err");
     } finally {
@@ -827,7 +911,7 @@
         ${p.is_mine ? `<button type="button" class="act act-danger post-del" data-action="delete-post" data-id="${postId}">删除</button>` : ""}
       </header>
       ${p.content ? `<p class="post-body">${esc(p.content)}</p>` : ""}
-      ${img ? `<img class="post-img" src="${esc(img)}" alt="动态配图" loading="lazy">` : ""}
+      ${img ? `<button type="button" class="post-img-btn" data-action="zoom-image" aria-label="查看大图"><img class="post-img" src="${esc(img)}" alt="动态配图" loading="lazy"></button>` : ""}
       <div class="post-actions">
         <button type="button" class="act ${liked ? "liked" : ""}" data-action="like" data-id="${postId}" aria-pressed="${liked}" aria-label="点赞">
           <span class="act-icon" aria-hidden="true">${ICONS.heart}</span><span class="act-num">${Number(p.likes) || 0}</span></button>
@@ -868,8 +952,9 @@
       } else if (rows.length) {
         list.innerHTML = html;
       } else {
-        list.innerHTML = state.postQ
-          ? emptyState("没搜到相关动态", "换个关键词试试。")
+        const q = state.postQ.trim();
+        list.innerHTML = q
+          ? emptyState(`没找到“${q}”相关的动态`, "换个关键词试试，或者清空搜索看全部动态。", { label: "清空搜索", action: "clear-post-search" })
           : emptyState("还没有动态", "发第一条吧，今晚的云野一定很热闹。");
       }
       if (rows.length) state.postBefore = rows[rows.length - 1].id;
@@ -1018,7 +1103,8 @@
           feed.innerHTML = emptyState("还没有动态", "发第一条吧，今晚的云野一定很热闹。");
         }
         const top = modalStack[modalStack.length - 1];
-        if (top && top.kind === "profile" && top.profileId) refreshProfileModal(top);
+        if (top && top.kind === "post") popModal(top);
+        else if (top && top.kind === "profile" && top.profileId) refreshProfileModal(top);
         if (state.curView === "me") loadMyPosts();
         loadStats();
       } catch (e) {
@@ -1043,14 +1129,21 @@
       renderNav();
       const rows = Array.isArray(notifications) ? notifications : [];
       box.innerHTML = rows.length
-        ? rows.map((n) => `<button type="button" class="notif-item ${n.read ? "" : "unread"}" data-action="open-profile" data-id="${Number(n.actor.id)}">
-            ${avatarHtml(n.actor, "sm")}
+        ? rows.map((n) => {
+          const pid = Number(n.post_id) || 0;
+          const opensPost = (n.kind === "like" || n.kind === "comment") && pid;
+          const actionAttrs = opensPost
+            ? `data-action="open-post" data-id="${pid}"`
+            : `data-action="open-profile" data-id="${Number(n.actor.id)}"`;
+          return `<button type="button" class="notif-item ${n.read ? "" : "unread"}" ${actionAttrs}>
+            <span class="avatar-wrap">${avatarHtml(n.actor, "sm")}<span class="notif-kind ${esc(n.kind)}">${NOTIF_ICONS[n.kind] || ICONS.bell}</span></span>
             <span class="notif-main">
               <span class="notif-text"><b>${esc(n.actor.nickname)}</b> ${NOTIF_WORDS[n.kind] || "和你互动了"}</span>
-              <span class="hint">${timeAgo(n.created_at)}</span>
+              <span class="hint">${timeAgo(n.created_at)}${opensPost ? " · 点开看动态" : ""}</span>
             </span>
             ${n.read ? "" : '<span class="dot" aria-label="未读"></span>'}
-          </button>`).join("")
+          </button>`;
+        }).join("")
         : emptyState("还没有通知", "有人点赞、评论或关注你时会出现在这里。");
     } catch (e) {
       box.innerHTML = emptyState("通知加载失败", e.message, { label: "重新加载", action: "retry-notifications" });
@@ -1104,7 +1197,7 @@
           return `<button type="button" class="conv ${active ? "on" : ""}" data-action="open-chat" data-id="${uid}" data-name="${esc(c.user.nickname)}"${active ? ' aria-current="true"' : ""}>
             ${avatarHtml(c.user, "sm")}
             <span class="conv-main">
-              <span class="conv-top"><b>${esc(c.user.nickname)}</b>${c.unread ? `<span class="tag">${Number(c.unread) || 0} 条新</span>` : ""}</span>
+              <span class="conv-top"><b>${esc(c.user.nickname)}</b>${c.unread && !active ? `<span class="tag">${Number(c.unread) || 0} 条新</span>` : ""}</span>
               <span class="last">${esc(c.last)}</span>
             </span>
           </button>`;
@@ -1132,8 +1225,7 @@
     if (!uid) return;
     state.chatWith = uid;
     state.chatWithName = name || "旅人";
-    const top = modalStack[modalStack.length - 1];
-    if (top && top.kind === "profile") popModal(top);
+    popTransientModals();
     closeCardMenus();
     show("messages");
   }
@@ -1243,13 +1335,17 @@
         <div class="profile-id">
           <h2 id="profileTitle" class="profile-name">${esc(user.nickname)}</h2>
           <div class="card-meta">${metaLine(user)}</div>
-          <div class="card-meta"><b>${Number(user.followers) || 0}</b> 人关注 · 关注了 <b>${Number(user.following_count) || 0}</b> 人</div>
+          <div class="profile-stats">
+            <button type="button" class="stat-link" data-action="open-follows" data-id="${uid}" data-tab="followers"><b>${Number(user.followers) || 0}</b> 人关注</button>
+            <span class="stat-sep" aria-hidden="true">·</span>
+            <button type="button" class="stat-link" data-action="open-follows" data-id="${uid}" data-tab="following">关注了 <b>${Number(user.following_count) || 0}</b> 人</button>
+          </div>
         </div>
       </div>
       ${tagHtml(user)}
       <p class="intro profile-intro">${esc(user.intro) || "这位旅人还没写介绍。"}</p>
       ${user.friend_code ? `<div class="code-row"><code title="${esc(user.friend_code)}">${esc(user.friend_code)}</code>
-        <button type="button" class="btn btn-amber btn-small" data-action="copy-code" data-code="${esc(user.friend_code)}">复制好友码</button></div>` : ""}
+        <button type="button" class="btn btn-amber btn-small copy-btn" data-action="copy-code" data-code="${esc(user.friend_code)}"><span class="copy-label">复制好友码</span></button></div>` : ""}
       ${isMe ? "" : `<div class="card-actions profile-actions">
         <button type="button" class="btn ${user.is_following ? "btn-ghost" : "btn-primary"} btn-small" data-action="follow" data-id="${uid}" aria-pressed="${!!user.is_following}">${user.is_following ? "已关注" : "关注"}</button>
         <button type="button" class="btn btn-ghost btn-small" data-action="open-chat" data-id="${uid}" data-name="${esc(user.nickname)}">私信</button>
@@ -1261,12 +1357,18 @@
     </div>`;
   }
 
+  const TRANSIENT_MODAL_KINDS = ["profile", "post", "follows"];
+  function popTransientModals() {
+    while (modalStack.length && TRANSIENT_MODAL_KINDS.includes(modalStack[modalStack.length - 1].kind)) {
+      popModal(modalStack[modalStack.length - 1]);
+    }
+  }
+
   async function openProfile(id) {
     const uid = Number(id);
     if (!uid) return;
     closeCardMenus();
-    const top = modalStack[modalStack.length - 1];
-    if (top && top.kind === "profile") popModal(top);
+    popTransientModals();
     const entry = pushModal({ className: "modal-profile", labelledBy: "profileTitle", html: profileSkeletonHtml(), dismissible: true });
     entry.kind = "profile";
     entry.profileId = uid;
@@ -1280,6 +1382,113 @@
       entry.dialog.innerHTML = `<button type="button" class="modal-x" data-action="modal-close" aria-label="关闭">${ICONS.close}</button>
         <div class="modal-pad">${emptyState("主页加载失败", e.message)}</div>`;
     }
+  }
+
+  async function openPost(id) {
+    const pid = Number(id);
+    if (!pid) return;
+    closeCardMenus();
+    popTransientModals();
+    const entry = pushModal({
+      className: "modal-post",
+      labelledBy: "postModalTitle",
+      html: `<button type="button" class="modal-x" data-action="modal-close" aria-label="关闭">${ICONS.close}</button>
+        <div class="modal-pad">
+          <h2 id="postModalTitle" class="sr-only">动态详情</h2>
+          <div class="post-detail"><p class="hint">加载中…</p></div>
+        </div>`,
+      dismissible: true,
+    });
+    entry.kind = "post";
+    try {
+      const { post } = await api(`/api/posts/${pid}`);
+      if (!modalStack.includes(entry)) return;
+      const box = entry.dialog.querySelector(".post-detail");
+      box.innerHTML = postHtml(post);
+      const postEl = box.querySelector(".post");
+      const comments = postEl && postEl.querySelector(".comments");
+      if (comments) {
+        comments.hidden = false;
+        const btn = postEl.querySelector('[data-action="toggle-comments"]');
+        if (btn) btn.setAttribute("aria-expanded", "true");
+        await loadComments(postEl, pid);
+      }
+    } catch (e) {
+      if (!modalStack.includes(entry)) return;
+      const box = entry.dialog.querySelector(".post-detail");
+      if (box) box.innerHTML = emptyState("动态加载失败", e.message);
+    }
+  }
+
+  function zoomImage(btn) {
+    const img = btn && btn.querySelector("img");
+    if (!img) return;
+    pushModal({
+      className: "modal-lightbox",
+      labelledBy: "lightboxTitle",
+      html: `<button type="button" class="modal-x" data-action="modal-close" aria-label="关闭">${ICONS.close}</button>
+        <h2 id="lightboxTitle" class="sr-only">查看图片</h2>
+        <img class="lightbox-img" src="${esc(img.src)}" alt="${esc(img.alt || "动态配图")}">`,
+      dismissible: true,
+    });
+  }
+
+  async function openFollows(id, tab = "followers") {
+    const uid = Number(id);
+    if (!uid) return;
+    closeCardMenus();
+    // 叠在主页弹窗之上：关掉列表后回到主页
+    const entry = pushModal({
+      className: "modal-follows",
+      labelledBy: "followsTitle",
+      html: `<button type="button" class="modal-x" data-action="modal-close" aria-label="关闭">${ICONS.close}</button>
+        <div class="modal-pad">
+          <h2 id="followsTitle" class="modal-title">${tab === "followers" ? "关注 Ta 的人" : "Ta 关注的人"}</h2>
+          <p class="hint">加载中…</p>
+        </div>`,
+      dismissible: true,
+    });
+    entry.kind = "follows";
+    entry.followsId = uid;
+    try {
+      const data = await api(`/api/users/${uid}/follows`);
+      if (!modalStack.includes(entry)) return;
+      entry.followsData = {
+        followers: Array.isArray(data.followers) ? data.followers : [],
+        following: Array.isArray(data.following) ? data.following : [],
+      };
+      renderFollows(entry, tab);
+    } catch (e) {
+      if (!modalStack.includes(entry)) return;
+      const pad = entry.dialog.querySelector(".modal-pad");
+      if (pad) pad.innerHTML = `<button type="button" class="modal-x" data-action="modal-close" aria-label="关闭">${ICONS.close}</button>${emptyState("列表加载失败", e.message)}`;
+    }
+  }
+
+  function renderFollows(entry, tab) {
+    if (!entry || !entry.followsData) return;
+    const active = tab === "following" ? "following" : "followers";
+    const data = entry.followsData;
+    const rows = data[active] || [];
+    const title = active === "followers" ? "关注 Ta 的人" : "Ta 关注的人";
+    const list = rows.length
+      ? rows.map((u) => `<button type="button" class="user-row" data-action="open-profile" data-id="${Number(u.id)}">
+          ${avatarHtml(u, "sm")}
+          <span class="user-row-main"><b>${esc(u.nickname)}</b><span class="hint">${metaLine(u)}</span></span>
+          ${u.is_me ? '<span class="tag">我</span>' : ""}
+        </button>`).join("")
+      : `<p class="hint follows-empty">${active === "followers" ? "还没有人关注 Ta。" : "Ta 还没有关注任何人。"}</p>`;
+    const pad = entry.dialog.querySelector(".modal-pad");
+    if (!pad) return;
+    pad.innerHTML = `<button type="button" class="modal-x" data-action="modal-close" aria-label="关闭">${ICONS.close}</button>
+      <h2 id="followsTitle" class="modal-title">${title}</h2>
+      <div class="auth-tabs follows-tabs" role="group" aria-label="切换关注列表">
+        <button type="button" class="auth-tab ${active === "followers" ? "on" : ""}" data-action="follows-tab" data-tab="followers" aria-pressed="${active === "followers"}">关注 Ta 的人 ${data.followers.length}</button>
+        <button type="button" class="auth-tab ${active === "following" ? "on" : ""}" data-action="follows-tab" data-tab="following" aria-pressed="${active === "following"}">Ta 关注的人 ${data.following.length}</button>
+      </div>
+      <div class="user-list">${list}</div>`;
+    const activeTab = pad.querySelector(".auth-tab.on");
+    if (activeTab) activeTab.focus({ preventScroll: true });
   }
 
   async function refreshProfileModal(entry) {
@@ -1352,18 +1561,16 @@
     if (state.me) {
       const m = state.me;
       area.innerHTML = `
-        <div class="me-head">
+        <div class="me-wrap">
           <div class="section-head"><h2>我的主页</h2><span>别人看到的你 · ${Number(m.followers) || 0} 人关注你 · 你关注了 ${Number(m.following_count) || 0} 人</span></div>
-        </div>
-        <div class="me-preview">${cardHtml(m)}</div>
-        <div class="me-actions">
-          <button type="button" class="btn btn-primary" data-action="edit-profile">编辑交友卡</button>
-          <button type="button" class="btn btn-ghost" data-action="change-password">修改密码</button>
-          <button type="button" class="btn btn-ghost" data-action="logout">退出登录</button>
-          <button type="button" class="btn btn-ghost btn-danger-ghost" data-action="delete-account">注销账号</button>
-        </div>
-        <div class="feed me-posts">
-          <div class="section-head"><h2>我的动态</h2></div>
+          <div class="me-preview">${cardHtml(m)}</div>
+          <div class="me-actions">
+            <button type="button" class="btn btn-primary" data-action="edit-profile">编辑交友卡</button>
+            <button type="button" class="btn btn-ghost" data-action="change-password">修改密码</button>
+            <button type="button" class="btn btn-ghost" data-action="logout">退出登录</button>
+            <button type="button" class="btn btn-ghost btn-danger-ghost" data-action="delete-account">注销账号</button>
+          </div>
+          <div class="section-head me-posts-head"><h2>我的动态</h2></div>
           <div id="myPosts"><p class="hint">加载中…</p></div>
         </div>`;
       loadMyPosts();
@@ -1399,9 +1606,9 @@
         <h2>${isLogin ? "欢迎回来，旅人" : "点亮你的蜡烛"}</h2>
         <p class="hint">${isLogin ? "登录后找搭子、发动态、私信聊天。" : "先注册账号，进来之后再慢慢完善你的交友卡。"}</p>
       </div>
-      <div class="auth-tabs" role="tablist" aria-label="登录或注册">
-        <button type="button" role="tab" class="auth-tab ${isLogin ? "on" : ""}" aria-selected="${isLogin}" data-action="auth-mode" data-mode="login">登录</button>
-        <button type="button" role="tab" class="auth-tab ${!isLogin ? "on" : ""}" aria-selected="${!isLogin}" data-action="auth-mode" data-mode="register">注册</button>
+      <div class="auth-tabs" role="group" aria-label="登录或注册">
+        <button type="button" class="auth-tab ${isLogin ? "on" : ""}" aria-pressed="${isLogin}" data-action="auth-mode" data-mode="login">登录</button>
+        <button type="button" class="auth-tab ${!isLogin ? "on" : ""}" aria-pressed="${!isLogin}" data-action="auth-mode" data-mode="register">注册</button>
       </div>
       <form id="authForm" data-form="auth" novalidate>
         <div class="form-error" id="authError" role="alert" hidden></div>
@@ -1472,9 +1679,15 @@
     const showError = (msg, focusEl) => {
       errBox.textContent = msg;
       errBox.hidden = false;
-      if (focusEl) focusEl.focus();
+      form.querySelectorAll("input").forEach((el) => el.removeAttribute("aria-invalid"));
+      if (focusEl) {
+        focusEl.setAttribute("aria-invalid", "true");
+        focusEl.setAttribute("aria-describedby", "authError");
+        focusEl.focus();
+      }
     };
     errBox.hidden = true;
+    form.querySelectorAll("input").forEach((el) => el.removeAttribute("aria-invalid"));
     if (!username) return showError("请输入用户名", usernameInput);
     if (!password) return showError("请输入密码", passwordInput);
     if (state.authMode === "register" && password.length < 6) return showError("密码至少 6 位", passwordInput);
@@ -1522,7 +1735,7 @@
         ? "填好之后，别的旅人才能在广场和随机遇见里找到你，随时能改。好友码和标签要填上，卡才会推到广场。"
         : "改完记得保存，广场和随机遇见里都会更新。好友码和标签要填上，卡才会推到广场。"}</p>
       <form data-form="profile" data-mode="${mode}" novalidate>
-        <div class="form-error" role="alert" hidden></div>
+        <div class="form-error" id="profileError" role="alert" hidden></div>
         <div class="two">
           <div><label for="f-nickname">游戏昵称</label>
             <input id="f-nickname" maxlength="20" value="${esc(nick)}" placeholder="比如：云野的风" required></div>
@@ -1661,10 +1874,13 @@
     const btn = form.querySelector('button[type="submit"]');
     const nickInput = form.querySelector("#f-nickname");
     errBox.hidden = true;
+    nickInput.removeAttribute("aria-invalid");
     const payload = collectProfile(form);
     if (!payload.nickname.trim()) {
       errBox.textContent = "昵称不能为空";
       errBox.hidden = false;
+      nickInput.setAttribute("aria-invalid", "true");
+      nickInput.setAttribute("aria-describedby", "profileError");
       nickInput.focus();
       return;
     }
@@ -1702,7 +1918,7 @@
         <h2 id="pwTitle" class="modal-title">修改密码</h2>
         <p class="hint">改完之后，其他设备会被退出登录。</p>
         <form data-form="password" novalidate>
-          <div class="form-error" role="alert" hidden></div>
+          <div class="form-error" id="pwError" role="alert" hidden></div>
           <label for="pw-old">原密码</label>
           <input id="pw-old" type="password" autocomplete="current-password" required>
           <label for="pw-new">新密码（至少 6 位）</label>
@@ -1726,7 +1942,12 @@
     const showError = (msg, el) => {
       errBox.textContent = msg;
       errBox.hidden = false;
-      if (el) el.focus();
+      [oldInput, newInput, new2Input].forEach((x) => x.removeAttribute("aria-invalid"));
+      if (el) {
+        el.setAttribute("aria-invalid", "true");
+        el.setAttribute("aria-describedby", "pwError");
+        el.focus();
+      }
     };
     errBox.hidden = true;
     if (!oldInput.value) return showError("请输入原密码", oldInput);
@@ -1956,10 +2177,25 @@
   }
 
   /* ==================== 事件委托 ==================== */
+  function focusMain() {
+    const main = $("#main");
+    if (main) main.focus({ preventScroll: true });
+  }
+
   const actions = {
-    nav: (el) => show(el.dataset.view),
+    nav: (el) => { show(el.dataset.view); focusMain(); },
+    "toggle-theme": () => toggleTheme(),
     "scroll-plaza": () => scrollToPlaza(),
     "go-login": () => show("me"),
+    "clear-post-search": () => {
+      state.postQ = "";
+      const input = $("#postSearch");
+      if (input) {
+        input.value = "";
+        input.focus();
+      }
+      loadPosts();
+    },
     "filter-tag": (el) => {
       state.filterTag = el.dataset.tag || "";
       syncFilterChips();
@@ -2004,7 +2240,14 @@
     follow: (el) => toggleFollow(el),
     block: (el) => toggleBlock(el),
     "report-user": (el) => reportUser(el),
-    "copy-code": (el) => copyCode(el.dataset.code || ""),
+    "copy-code": (el) => copyCode(el),
+    "open-post": (el) => openPost(el.dataset.id),
+    "zoom-image": (el) => zoomImage(el),
+    "open-follows": (el) => openFollows(el.dataset.id, el.dataset.tab),
+    "follows-tab": (el) => {
+      const entry = modalLayerOf(el);
+      if (entry) renderFollows(entry, el.dataset.tab);
+    },
     like: (el) => toggleLike(el),
     "toggle-comments": (el) => toggleComments(el),
     "delete-post": (el) => deletePost(el),
@@ -2132,6 +2375,7 @@
 
   /* ==================== 初始化 ==================== */
   async function init() {
+    initTheme();
     renderFilterChips();
     loadDraft();
     renderNav();
@@ -2142,7 +2386,7 @@
     show(initial, { scroll: false, updateHash: false });
     history.replaceState(null, "", "#" + initial);
     loadStats();
-    setInterval(() => refreshMe(), 60000);
+    setInterval(() => refreshMe(), 30000);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) refreshMe();
     });

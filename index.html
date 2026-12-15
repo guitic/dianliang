@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,6 +7,18 @@
 <title>点亮 · 光遇玩家交友社区</title>
 <meta name="description" content="点亮：光遇玩家交友社区。搭子广场、社区动态、随机遇见，一个网站全都有。非官方玩家社区。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 34'%3E%3Cpath d='M13 1 C16 6 18 9 18 13 a5 5 0 1 1 -10 0 C8 9 10 6 13 1Z' fill='%23e8a33d'/%3E%3Crect x='7' y='20' width='12' height='12' rx='3' fill='%232e6f73'/%3E%3C/svg%3E">
+<script>
+  /* 在样式生效前确定主题，避免深色模式首屏闪白 */
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("dianliang:theme"); } catch (e) {}
+    if (t !== "light" && t !== "dark") {
+      t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    document.documentElement.dataset.theme = t;
+    document.documentElement.style.colorScheme = t;
+  })();
+</script>
 <link rel="stylesheet" href="/static/app.css">
 <script defer src="/static/app.js"></script>
 </head>
@@ -19,7 +31,7 @@
     <button type="button" class="logo" data-action="nav" data-view="plaza" aria-label="点亮 · 回到搭子广场">
       <svg width="26" height="34" viewBox="0 0 26 34" aria-hidden="true">
         <path class="flame" d="M13 1 C16 6 18 9 18 13 a5 5 0 1 1 -10 0 C8 9 10 6 13 1Z" fill="#e8a33d"/>
-        <rect x="7" y="20" width="12" height="12" rx="3" fill="#2e6f73"/>
+        <rect class="candle-body" x="7" y="20" width="12" height="12" rx="3" fill="#2e6f73"/>
       </svg><span>点亮</span>
     </button>
     <nav class="nav" id="topNav" aria-label="主导航"></nav>
@@ -43,24 +55,39 @@
       </div>
     </div>
     <svg class="scene" viewBox="0 0 480 330" role="img" aria-label="云海之上，一位旅人举着蜡烛">
-      <circle cx="392" cy="62" r="34" fill="#f7e3bd"/>
-      <circle cx="392" cy="62" r="48" fill="#f7e3bd" opacity=".35"/>
-      <g fill="#ffffff" opacity=".9">
-        <ellipse cx="110" cy="86" rx="72" ry="24"/><ellipse cx="150" cy="70" rx="46" ry="20"/>
-        <ellipse cx="330" cy="128" rx="84" ry="26"/><ellipse cx="60" cy="168" rx="58" ry="19"/>
+      <defs>
+        <linearGradient id="waveFarGrad" x1="0" y1="210" x2="0" y2="330" gradientUnits="userSpaceOnUse">
+          <stop class="wf-a" offset="0"/><stop class="wf-b" offset="1"/>
+        </linearGradient>
+        <linearGradient id="waveNearGrad" x1="0" y1="232" x2="0" y2="330" gradientUnits="userSpaceOnUse">
+          <stop class="wn-a" offset="0"/><stop class="wn-b" offset="1"/>
+        </linearGradient>
+      </defs>
+      <g class="stars" aria-hidden="true">
+        <circle cx="42" cy="36" r="1.7"/><circle cx="96" cy="18" r="1.2"/><circle cx="168" cy="52" r="1.5"/>
+        <circle cx="226" cy="26" r="1.1"/><circle cx="300" cy="44" r="1.4"/><circle cx="452" cy="118" r="1.3"/>
+        <circle cx="28" cy="112" r="1.2"/><circle cx="336" cy="20" r="1"/><circle cx="128" cy="104" r="1"/>
       </g>
-      <path d="M0 252 Q120 196 240 238 T480 226 V330 H0 Z" fill="#b9d6de"/>
-      <path d="M0 286 Q150 240 300 276 T480 268 V330 H0 Z" fill="#2e6f73" opacity=".82"/>
+      <circle class="sun-halo" cx="392" cy="62" r="48"/>
+      <circle class="sun-core" cx="392" cy="62" r="34"/>
+      <g class="clouds">
+        <ellipse class="cloud" cx="110" cy="86" rx="72" ry="24"/><ellipse class="cloud" cx="150" cy="70" rx="46" ry="20"/>
+        <ellipse class="cloud" cx="330" cy="128" rx="84" ry="26"/><ellipse class="cloud" cx="60" cy="168" rx="58" ry="19"/>
+      </g>
+      <g class="waves">
+        <path d="M0 252 Q120 196 240 238 T480 226 V330 H0 Z" fill="url(#waveFarGrad)"/>
+        <path d="M0 286 Q150 240 300 276 T480 268 V330 H0 Z" fill="url(#waveNearGrad)"/>
+      </g>
       <g class="float-slow">
-        <path d="M240 148 L214 238 Q240 250 266 238 Z" fill="#22333b"/>
-        <circle cx="240" cy="136" r="15" fill="#f2e4c8"/>
-        <path d="M225 134 Q240 112 255 134 Q240 125 225 134Z" fill="#22333b"/>
-        <path d="M252 178 Q280 170 290 152" stroke="#22333b" stroke-width="7" fill="none" stroke-linecap="round"/>
-        <circle cx="292" cy="124" r="19" fill="#e8a33d" opacity=".16"/>
-        <rect x="288" y="132" width="9" height="15" rx="2.5" fill="#fffdf7"/>
-        <path class="flame" d="M292.5 112 C296 119 297.5 122 297.5 126 a5 5 0 1 1 -10 0 C287.5 122 289 119 292.5 112Z" fill="#e8a33d"/>
+        <path class="fig-body" d="M240 148 L214 238 Q240 250 266 238 Z"/>
+        <circle class="fig-skin" cx="240" cy="136" r="15"/>
+        <path class="fig-body" d="M225 134 Q240 112 255 134 Q240 125 225 134Z"/>
+        <path d="M252 178 Q280 170 290 152" stroke="var(--scene-fig)" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <circle cx="292" cy="124" r="19" fill="var(--amber)" opacity=".18"/>
+        <rect class="candle-stick" x="288" y="132" width="9" height="15" rx="2.5"/>
+        <path class="flame candle-flame" d="M292.5 112 C296 119 297.5 122 297.5 126 a5 5 0 1 1 -10 0 C287.5 122 289 119 292.5 112Z"/>
       </g>
-      <g fill="#e8a33d">
+      <g class="sparks">
         <circle cx="150" cy="196" r="3.2"/><circle cx="352" cy="190" r="2.6"/>
         <circle cx="404" cy="232" r="3"/><circle cx="88" cy="226" r="2.4"/>
       </g>
@@ -72,13 +99,15 @@
 
   <!-- 广场 -->
   <section class="view" id="view-plaza" data-view="plaza" aria-labelledby="plazaTitle">
-    <div class="section-head"><h2 id="plazaTitle">搭子广场</h2><span>每张卡都是一位旅人，复制好友码就能去游戏里加</span></div>
-    <div class="filters" id="cardFilters">
-      <div class="chip-row" id="tagChips" role="group" aria-label="按标签筛选"></div>
+    <div class="section-head plaza-head">
+      <div class="head-text"><h2 id="plazaTitle">搭子广场</h2><span>每张卡都是一位旅人，复制好友码就能去游戏里加</span></div>
       <div class="search-box">
         <input class="search" id="cardSearch" type="search" placeholder="搜昵称或介绍" aria-label="搜索旅人" autocomplete="off" enterkeyhint="search">
         <button type="button" class="search-clear" id="cardSearchClear" data-action="clear-card-search" aria-label="清空搜索" hidden>×</button>
       </div>
+    </div>
+    <div class="filters" id="cardFilters">
+      <div class="chip-row" id="tagChips" role="group" aria-label="按标签筛选"></div>
     </div>
     <div class="grid" id="cardGrid"></div>
     <div id="cardMore"></div>
@@ -89,14 +118,19 @@
     <div class="match-wrap">
       <div class="section-head center"><h2 id="matchTitle">随机遇见</h2></div>
       <p class="hint">点亮蜡烛，遇见一位有缘的旅人。光遇全平台互通，抽到谁都能一起玩。</p>
-      <button type="button" class="candle-btn" id="matchBtn" data-action="match" aria-label="点亮蜡烛，随机遇见一位旅人">
-        <svg width="34" height="46" viewBox="0 0 26 34" aria-hidden="true">
-          <path class="flame" d="M13 1 C16 6 18 9 18 13 a5 5 0 1 1 -10 0 C8 9 10 6 13 1Z" fill="#e8a33d"/>
-          <rect x="7" y="20" width="12" height="12" rx="3" fill="#2e6f73"/>
-        </svg>
-        <span class="candle-label">点亮蜡烛</span>
-      </button>
+      <div class="candle-stage">
+        <div class="candle-halo" aria-hidden="true"></div>
+        <button type="button" class="candle-btn" id="matchBtn" data-action="match" aria-label="点亮蜡烛，随机遇见一位旅人">
+          <svg width="34" height="46" viewBox="0 0 26 34" aria-hidden="true">
+            <path class="flame candle-flame" d="M13 1 C16 6 18 9 18 13 a5 5 0 1 1 -10 0 C8 9 10 6 13 1Z" fill="#e8a33d"/>
+            <rect class="candle-body" x="7" y="20" width="12" height="12" rx="3" fill="#2e6f73"/>
+          </svg>
+          <span class="candle-label">点亮蜡烛</span>
+        </button>
+        <p class="stage-caption" id="matchCaption">点亮蜡烛，让光带你去见一个人</p>
+      </div>
       <div id="matchResult" aria-live="polite"></div>
+      <div id="matchHistory"></div>
     </div>
   </section>
 
