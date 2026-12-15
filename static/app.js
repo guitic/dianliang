@@ -1827,8 +1827,8 @@
     <div class="modal-pad">
       <h2 id="profileFormTitle" class="modal-title">${isOnboarding ? "完善一下你的交友卡" : "编辑交友卡"}</h2>
       <p class="hint">${isOnboarding
-        ? "填好之后，别的旅人才能在广场和随机遇见里找到你，随时能改。好友码要填上、标签必选，卡才会推到广场。"
-        : "改完记得保存，广场和随机遇见里都会更新。好友码要填上、标签必选，卡才会推到广场。"}</p>
+        ? "填好之后，别的旅人才能在广场和随机遇见里找到你，随时能改。好友码和标签必填，填好卡才会推到广场。"
+        : "改完记得保存，广场和随机遇见里都会更新。好友码和标签必填，填好卡才会推到广场。"}</p>
       <form data-form="profile" data-mode="${mode}" novalidate>
         <div class="two">
           <div><label for="f-nickname">游戏昵称</label>
@@ -1981,7 +1981,11 @@
       fieldError(form, form.querySelector(".tag-pick"), "请选择标签");
       return;
     }
-    if (code && !/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
+    if (!code) {
+      fieldError(form, form.querySelector("#f-code"), "好友码不能为空");
+      return;
+    }
+    if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
       fieldError(form, form.querySelector("#f-code"), "好友码格式错误");
       return;
     }
