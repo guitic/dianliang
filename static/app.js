@@ -160,11 +160,13 @@
     err.setAttribute("role", "alert");
     err.id = input.id + "-error";
     err.textContent = msg;
-    const wrap = input.closest(".pw-field, .captcha-row");
+    const wrap = input.closest ? input.closest(".pw-field, .captcha-row") : null;
     (wrap || input).after(err);
-    input.setAttribute("aria-invalid", "true");
-    input.setAttribute("aria-describedby", err.id);
-    input.focus({ preventScroll: true });
+    if (input.setAttribute) {
+      input.setAttribute("aria-invalid", "true");
+      input.setAttribute("aria-describedby", err.id);
+    }
+    if (input.focus) input.focus({ preventScroll: true });
     input.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
@@ -1813,8 +1815,8 @@
     <div class="modal-pad">
       <h2 id="profileFormTitle" class="modal-title">${isOnboarding ? "完善一下你的交友卡" : "编辑交友卡"}</h2>
       <p class="hint">${isOnboarding
-        ? "填好之后，别的旅人才能在广场和随机遇见里找到你，随时能改。好友码和标签要填上，卡才会推到广场。"
-        : "改完记得保存，广场和随机遇见里都会更新。好友码和标签要填上，卡才会推到广场。"}</p>
+        ? "填好之后，别的旅人才能在广场和随机遇见里找到你，随时能改。好友码要填上、标签必选，卡才会推到广场。"
+        : "改完记得保存，广场和随机遇见里都会更新。好友码要填上、标签必选，卡才会推到广场。"}</p>
       <form data-form="profile" data-mode="${mode}" novalidate>
         <div class="two">
           <div><label for="f-nickname">游戏昵称</label>
@@ -1903,6 +1905,8 @@
     } else {
       state.pickedTags.add(tag);
     }
+    const form = btn.closest("form");
+    if (form && state.pickedTags.size) clearFieldErrors(form);
     const on = state.pickedTags.has(tag);
     btn.classList.toggle("on", on);
     btn.setAttribute("aria-pressed", String(on));
@@ -1961,6 +1965,10 @@
       fieldError(form, nickInput, "昵称不能为空");
       return;
     }
+    if (!payload.tags.length) {
+      fieldError(form, form.querySelector(".tag-pick"), "请选择标签");
+      return;
+    }
     if (code && !/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
       fieldError(form, form.querySelector("#f-code"), "好友码格式错误");
       return;
@@ -1983,7 +1991,8 @@
       }
       refreshMe({ silent: true });
     } catch (e) {
-      const target = /好友码/.test(e.message) ? form.querySelector("#f-code")
+      const target = /标签/.test(e.message) ? form.querySelector(".tag-pick")
+        : /好友码/.test(e.message) ? form.querySelector("#f-code")
         : /昵称/.test(e.message) ? nickInput
         : /介绍/.test(e.message) ? form.querySelector("#f-intro")
         : /在线时段/.test(e.message) ? form.querySelector("#f-online") : null;
