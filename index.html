@@ -200,6 +200,9 @@ main{max-width:1120px;margin:0 auto;padding:8px 18px 90px}
 .toast.on{opacity:1;transform:translateX(-50%)}
 footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text-align:center;
   padding:26px 18px 110px}
+.captcha-row{display:flex;gap:10px;align-items:center;margin-top:6px}
+.captcha-row input{flex:1;min-width:0}
+.captcha-row img{height:50px;border-radius:10px;border:1px solid var(--line);cursor:pointer;background:#f7f3ea}
 .safety{background:var(--amber-soft);border-radius:16px;padding:13px 17px;font-size:13.5px;color:var(--safety-ink);margin:18px 0}
 
 /* ---------- 手机底栏 ---------- */
@@ -728,6 +731,9 @@ function renderMe(){
     <label>用户名（3-20 位字母数字）</label><input id="a-username" autocomplete="username">
     <label>密码（至少 6 位）</label><input id="a-password" type="password" autocomplete="${authMode==="login"?"current-password":"new-password"}">
     ${authMode==="register"?profileFields():''}
+    ${authMode==="register"?`<label>验证码（点图片可换一张）</label>
+    <div class="captcha-row"><input id="a-captcha" autocomplete="off" placeholder="图片里的字符">
+    <img id="captchaImg" alt="验证码" title="点一下换一张" onclick="loadCaptcha()"></div>`:''}
     <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:22px" onclick="doAuth()">
       ${authMode==="login"?"登录":"注册并发布交友卡"}</button>
     <p class="hint" style="text-align:center;margin-top:16px">
@@ -736,6 +742,7 @@ function renderMe(){
     </p>
     <div class="safety">安全提醒：这里只需要用户名和密码，不要用游戏账号密码，也不要在资料里留手机号和微信。</div>
   </div>`;
+  if(authMode==="register")loadCaptcha();
 }
 async function loadMyPosts(){
   const box=$("#myPosts");if(!box||!me)return;
@@ -745,15 +752,22 @@ async function loadMyPosts(){
       :'<div class="empty"><div class="big">还没有发过动态</div>去社区喊一声今晚跑图组队吧。</div>';
   }catch(e){box.innerHTML='<p class="hint">动态加载失败，刷新试试。</p>';}
 }
+let captchaToken="";
+async function loadCaptcha(){
+  const img=$("#captchaImg");if(!img)return;
+  try{const r=await api("/api/captcha");captchaToken=r.captcha_token;img.src=r.captcha_image;}
+  catch(e){toast(e.message);}
+}
 async function doAuth(){
   const username=$("#a-username").value.trim(),password=$("#a-password").value;
   try{
-    const body=authMode==="register"?{username,password,...collectProfile()}:{username,password};
+    const body=authMode==="register"?{username,password,...collectProfile(),
+      captcha_token:captchaToken,captcha_code:($("#a-captcha")||{}).value||""}:{username,password};
     const {user}=await post(`/api/${authMode}`,body);
     me=user;renderNav();
     toast(authMode==="register"?"注册成功，你的卡已经上广场了":"登录成功");
     show("plaza");loadStats();
-  }catch(e){toast(e.message);}
+  }catch(e){toast(e.message);if(authMode==="register")loadCaptcha();}
 }
 async function saveProfile(){
   try{const {user}=await post("/api/me",collectProfile());

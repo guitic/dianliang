@@ -3,7 +3,11 @@
 一个网站整合三种形态：搭子广场 + 完整社区（账号/动态/关注/私信）+ 随机遇见。
 Python 标准库 + SQLite，零依赖。部署时可用环境变量切换端口与数据库路径。
 """
+import base64
 import hashlib
+import random
+import struct
+import zlib
 import hmac
 import json
 import os
@@ -24,6 +28,102 @@ SEED_DEMO = os.environ.get("SEED_DEMO", "") == "1"
 TAGS = ["固玩", "监护", "崽崽", "跑图搭子", "互心互火", "弹琴", "拍照", "萌新求带", "带萌新", "献祭搭子"]
 PHONE_RE = re.compile(r"1[3-9]\d{9}")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
+
+
+# ---------- 自绘图形验证码（注册用，零依赖 PNG） ----------
+_CAPTCHA_FONT = {
+    "A": "01110 10001 10001 11111 10001 10001 10001",
+    "B": "11110 10001 10001 11110 10001 10001 11110",
+    "C": "01110 10001 10000 10000 10000 10001 01110",
+    "D": "11100 10010 10001 10001 10001 10010 11100",
+    "E": "11111 10000 10000 11110 10000 10000 11111",
+    "F": "11111 10000 10000 11110 10000 10000 10000",
+    "G": "01110 10001 10000 10111 10001 10001 01111",
+    "H": "10001 10001 10001 11111 10001 10001 10001",
+    "J": "00111 00010 00010 00010 00010 10010 01100",
+    "K": "10001 10010 10100 11000 10100 10010 10001",
+    "M": "10001 11011 10101 10101 10001 10001 10001",
+    "N": "10001 11001 10101 10011 10001 10001 10001",
+    "P": "11110 10001 10001 11110 10000 10000 10000",
+    "Q": "01110 10001 10001 10001 10101 10010 01101",
+    "R": "11110 10001 10001 11110 10100 10010 10001",
+    "S": "01111 10000 10000 01110 00001 00001 11110",
+    "T": "11111 00100 00100 00100 00100 00100 00100",
+    "U": "10001 10001 10001 10001 10001 10001 01110",
+    "V": "10001 10001 10001 10001 10001 01010 00100",
+    "W": "10001 10001 10001 10101 10101 10101 01010",
+    "X": "10001 01010 00100 00100 00100 01010 10001",
+    "Y": "10001 01010 00100 00100 00100 00100 00100",
+    "Z": "11111 00001 00010 00100 01000 10000 11111",
+    "2": "01110 10001 00001 00010 00100 01000 11111",
+    "3": "11111 00010 00100 00010 00001 10001 01110",
+    "4": "00010 00110 01010 10010 11111 00010 00010",
+    "5": "11111 10000 11110 00001 00001 10001 01110",
+    "6": "00110 01000 10000 11110 10001 10001 01110",
+    "7": "11111 00001 00010 00100 01000 01000 01000",
+    "8": "01110 10001 10001 01110 10001 10001 01110",
+    "9": "01110 10001 10001 01111 00001 00010 01100",
+}
+_captchas = {}  # token -> (code, 过期时间)
+
+
+def _png_bytes(w, h, pixels):
+    def chunk(tag, data):
+        c = struct.pack(">I", len(data)) + tag + data
+        return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + bytes(pixels[y * w * 3:(y + 1) * w * 3]) for y in range(h))
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw))
+            + chunk(b"IEND", b""))
+
+
+def make_captcha():
+    code = "".join(secrets.choice(list(_CAPTCHA_FONT)) for _ in range(4))
+    w, h, scale = 150, 50, 4
+    bg = (247, 243, 234)
+    pixels = bytearray(bytes(bg) * w * h)
+    rnd = random.Random(secrets.randbits(32))
+
+    def put(x, y, color):
+        if 0 <= x < w and 0 <= y < h:
+            i = (y * w + x) * 3
+            pixels[i:i + 3] = bytes(color)
+
+    colors = [(38, 64, 74), (46, 111, 115), (122, 82, 40), (70, 60, 110)]
+    for idx, ch in enumerate(code):
+        rows = _CAPTCHA_FONT[ch].split()
+        ox = 12 + idx * 34 + rnd.randint(-2, 2)
+        oy = 10 + rnd.randint(-3, 3)
+        color = colors[idx % len(colors)]
+        for ry, row in enumerate(rows):
+            for rx, bit in enumerate(row):
+                if bit == "1":
+                    for dy in range(scale):
+                        for dx in range(scale):
+                            put(ox + rx * scale + dx, oy + ry * scale + dy, color)
+    for _ in range(3):  # 干扰线
+        y0, y1 = rnd.randint(0, h - 1), rnd.randint(0, h - 1)
+        color = (190, 175, 150)
+        for x in range(w):
+            put(x, y0 + (y1 - y0) * x // w, color)
+    for _ in range(160):  # 噪点
+        put(rnd.randint(0, w - 1), rnd.randint(0, h - 1), (200, 188, 165))
+    token = secrets.token_urlsafe(16)
+    now = time.time()
+    for t in [t for t, (_, exp) in _captchas.items() if exp < now]:
+        del _captchas[t]
+    _captchas[token] = (code, now + 300)
+    img = base64.b64encode(_png_bytes(w, h, pixels)).decode()
+    return {"captcha_token": token, "captcha_image": "data:image/png;base64," + img}
+
+
+def check_captcha(token, answer):
+    item = _captchas.pop(str(token or ""), None)
+    if not item or item[1] < time.time():
+        return False
+    return hmac.compare_digest(item[0], str(answer or "").strip().upper())
+
 
 # 简单限流：key -> [时间戳...]
 _rate = {}
@@ -375,9 +475,14 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
 
     def route_get(self, conn, path, qs):
+        ip = self.client_address[0]
         me = self.current_user(conn)
         my_id = me["id"] if me else None
 
+        if path == "/api/captcha":
+            if not rate_ok(f"captcha:{ip}", 120, 3600):
+                return self.send_json({"error": "刷新太频繁，歇一会儿"}, 429)
+            return self.send_json(make_captcha())
         if path == "/api/me":
             if not me:
                 return self.send_json({"user": None})
@@ -525,6 +630,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/register":
             if not rate_ok(f"reg:{ip}", 5, 3600):
                 return self.send_json({"error": "注册太频繁，歇一会儿"}, 429)
+            if not check_captcha(data.get("captcha_token"), data.get("captcha_code")):
+                raise ValueError("验证码不对或已过期，点图片换一张再试")
             username = str(data.get("username", "")).strip()
             password = str(data.get("password", ""))
             if not USERNAME_RE.match(username):
