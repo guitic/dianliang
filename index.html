@@ -61,6 +61,8 @@ label{font-size:13px;color:var(--muted);display:block;margin:12px 0 5px}
   color:var(--on-dark);font-family:var(--font-display);font-size:20px;font-weight:700;
   outline:1px solid var(--img-outline);outline-offset:-1px}
 .avatar.sm{width:36px;height:36px;font-size:16px}
+  .avatar-btn{border:none;background:none;padding:0;cursor:pointer;border-radius:50%;line-height:0}
+  .avatar-btn.on{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--teal)}
 .avatar.lg{width:72px;height:72px;font-size:32px}
 
 /* ---------- 首屏 ---------- */
@@ -323,7 +325,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
 <script>
 const TAGS=["固玩","监护","崽崽","跑图搭子","互心互火","弹琴","拍照","萌新求带","带萌新","献祭搭子"];
 const COLORS=["#2e6f73","#d96f4e","#e8a33d","#5b5f97","#8a7ca8","#3f7d5c","#b3402e","#33586e"];
-const VIEWS=[["plaza","广场"],["match","随机遇见"],["community","社区"],["messages","私信"],["me","我的"]];
+const VIEWS=[["plaza","广场"],["match","随机遇见"],["community","社区"],["messages","私信"]];
 let me=null, unread=0, curView="plaza";
 let filterTag="", filterQ="";
 let matchedIds=[], chatWith=null, chatTimer=null;
@@ -395,7 +397,7 @@ function renderNav(){
   $("#bottomNav").innerHTML=VIEWS.map(([v,name])=>`<button class="${curView===v?"on":""}" onclick="show('${v}')">${name}
     ${v==="messages"&&unread?`<span class="badge">${unread}</span>`:""}</button>`).join("");
   $("#topActions").innerHTML=me
-    ?`${avatar(me,"sm")}<button class="btn btn-ghost btn-small" onclick="logout()">退出</button>`
+    ?`<button class="avatar-btn ${curView==="me"?"on":""}" onclick="show('me')" aria-label="我的" title="我的">${avatar(me,"sm")}</button><button class="btn btn-ghost btn-small" onclick="logout()">退出</button>`
     :`<button class="btn btn-primary btn-small" onclick="show('me')">登录 / 注册</button>`;
 }
 function show(view,scroll=true){
