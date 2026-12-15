@@ -510,7 +510,7 @@ class Handler(BaseHTTPRequestHandler):
 
             def compute_cards():
                 rows = conn.execute(
-                    "SELECT * FROM users ORDER BY last_seen DESC, id DESC LIMIT 200").fetchall()
+                    "SELECT * FROM users WHERE profile_complete=1 ORDER BY last_seen DESC, id DESC LIMIT 200").fetchall()
                 picked = []
                 for row in rows:
                     if tag and tag not in json.loads(row["tags"]):
@@ -546,7 +546,7 @@ class Handler(BaseHTTPRequestHandler):
             if not me:
                 return self.send_json({"error": "登录后才能随机遇见"}, 401)
             exclude = {int(x) for x in qs.get("exclude", [""])[0].split(",") if x.isdigit()}
-            rows = conn.execute("SELECT * FROM users WHERE id!=?", (my_id,)).fetchall()
+            rows = conn.execute("SELECT * FROM users WHERE id!=? AND profile_complete=1", (my_id,)).fetchall()
             pool = []
             for row in rows:
                 if row["id"] in exclude:
