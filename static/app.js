@@ -1821,7 +1821,7 @@
         <label for="f-intro">一句话介绍</label>
         <textarea id="f-intro" maxlength="200" rows="3" placeholder="你的玩法、性格、想找什么样的搭子…">${esc(user.intro || "")}</textarea>
         <label for="f-code">游戏好友码（别人复制后去游戏里加你）</label>
-        <input id="f-code" maxlength="64" value="${esc(user.friend_code || "")}" placeholder="粘贴你的光遇好友码或链接">
+        <input id="f-code" maxlength="14" value="${esc(user.friend_code || "")}" placeholder="如 7CSM-09W9-0JXY" autocapitalize="characters" spellcheck="false">
         <label>头像</label>
         <div class="avatar-edit">
           <span id="avatarPreview">${preview}</span>
@@ -1929,7 +1929,7 @@
       online_time: form.querySelector("#f-online").value,
       tags: Array.from(state.pickedTags),
       intro: form.querySelector("#f-intro").value,
-      friend_code: form.querySelector("#f-code").value,
+      friend_code: form.querySelector("#f-code").value.trim().toUpperCase(),
       avatar_color: state.pickedColor,
       avatar_image: state.pickedAvatarImage,
     };
@@ -1943,6 +1943,15 @@
     errBox.hidden = true;
     nickInput.removeAttribute("aria-invalid");
     const payload = collectProfile(form);
+    let code = payload.friend_code.replace(/\s/g, "");
+    if (/^[A-Z0-9]{12}$/.test(code)) code = code.slice(0, 4) + "-" + code.slice(4, 8) + "-" + code.slice(8);
+    payload.friend_code = code;
+    if (code && !/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
+      errBox.textContent = "好友码格式不对，要像 7CSM-09W9-0JXY 这样（4位-4位-4位）";
+      errBox.hidden = false;
+      form.querySelector("#f-code").focus();
+      return;
+    }
     if (!payload.nickname.trim()) {
       errBox.textContent = "昵称不能为空";
       errBox.hidden = false;
