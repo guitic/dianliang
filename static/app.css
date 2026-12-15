@@ -723,9 +723,13 @@ html[data-theme="dark"] .auth-tabs { background: var(--paper-deep); }
   transition: background-color .2s, color .2s, box-shadow .2s;
 }
 .auth-tab.on { background: var(--card); color: var(--teal-ink); box-shadow: 0 1px 4px rgba(34, 51, 59, .12); }
-.form-error {
-  background: var(--danger-soft); color: var(--danger); border-radius: 12px;
-  padding: 10px 14px; font-size: 13.5px; margin: 12px 0 2px; line-height: 1.5;
+/* 表单报错统一：输入框下面红字 + 框边变红 */
+.field-error {
+  color: var(--danger); font-size: 13px; line-height: 1.5;
+  margin: 6px 2px 0;
+}
+input[aria-invalid="true"], textarea[aria-invalid="true"] {
+  border-color: var(--danger) !important;
 }
 .pw-field { position: relative; }
 .pw-field input { padding-right: 46px; }

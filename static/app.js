@@ -144,6 +144,30 @@
     toastTimer = setTimeout(() => el.classList.remove("on"), 2800);
   }
 
+  /* 表单报错统一：红字出现在出错的输入框下面，框边变红 */
+  function clearFieldErrors(form) {
+    form.querySelectorAll(".field-error").forEach((el) => el.remove());
+    form.querySelectorAll("input, textarea").forEach((el) => {
+      el.removeAttribute("aria-invalid");
+      el.removeAttribute("aria-describedby");
+    });
+  }
+  function fieldError(form, input, msg) {
+    clearFieldErrors(form);
+    if (!input) { toast(msg, "err"); return; }
+    const err = document.createElement("p");
+    err.className = "field-error";
+    err.setAttribute("role", "alert");
+    err.id = input.id + "-error";
+    err.textContent = msg;
+    const wrap = input.closest(".pw-field, .captcha-row");
+    (wrap || input).after(err);
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", err.id);
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   /* ==================== 主题（跟随系统 / 晨光 / 夜航） ==================== */
   const THEME_COLOR = { light: "#f6f1e7", dark: "#111a20" };
   const THEME_PREFS = ["system", "light", "dark"];
@@ -1678,7 +1702,6 @@
         <button type="button" class="auth-tab ${!isLogin ? "on" : ""}" aria-pressed="${!isLogin}" data-action="auth-mode" data-mode="register">注册</button>
       </div>
       <form id="authForm" data-form="auth" novalidate>
-        <div class="form-error" id="authError" role="alert" hidden></div>
         <label for="a-username">用户名</label>
         <input id="a-username" name="username" autocomplete="username" maxlength="20" value="${esc(state.authUsername)}"
           placeholder="${isLogin ? "输入用户名" : "3-20 位字母、数字或下划线"}" required>
@@ -1739,22 +1762,11 @@
     const usernameInput = form.querySelector("#a-username");
     const passwordInput = form.querySelector("#a-password");
     const captchaInput = form.querySelector("#a-captcha");
-    const errBox = form.querySelector("#authError");
     const btn = form.querySelector("#authSubmit");
     const username = usernameInput.value.trim();
     const password = passwordInput.value;
-    const showError = (msg, focusEl) => {
-      errBox.textContent = msg;
-      errBox.hidden = false;
-      form.querySelectorAll("input").forEach((el) => el.removeAttribute("aria-invalid"));
-      if (focusEl) {
-        focusEl.setAttribute("aria-invalid", "true");
-        focusEl.setAttribute("aria-describedby", "authError");
-        focusEl.focus();
-      }
-    };
-    errBox.hidden = true;
-    form.querySelectorAll("input").forEach((el) => el.removeAttribute("aria-invalid"));
+    const showError = (msg, focusEl) => fieldError(form, focusEl, msg);
+    clearFieldErrors(form);
     if (!username) return showError("请输入用户名", usernameInput);
     if (!password) return showError("请输入密码", passwordInput);
     if (state.authMode === "register" && password.length < 6) return showError("密码至少 6 位", passwordInput);
@@ -1778,7 +1790,9 @@
       refreshMe({ silent: true });
       if (user && !user.profile_complete) openOnboarding();
     } catch (e) {
-      showError(e.message);
+      const target = /验证码/.test(e.message) ? captchaInput
+        : /密码/.test(e.message) ? passwordInput : usernameInput;
+      showError(e.message, target);
       if (mode === "register") loadCaptcha();
       setBusy(btn, false);
     }
@@ -1802,7 +1816,6 @@
         ? "填好之后，别的旅人才能在广场和随机遇见里找到你，随时能改。好友码和标签要填上，卡才会推到广场。"
         : "改完记得保存，广场和随机遇见里都会更新。好友码和标签要填上，卡才会推到广场。"}</p>
       <form data-form="profile" data-mode="${mode}" novalidate>
-        <div class="form-error" id="profileError" role="alert" hidden></div>
         <div class="two">
           <div><label for="f-nickname">游戏昵称</label>
             <input id="f-nickname" maxlength="20" value="${esc(nick)}" placeholder="比如：云野的风" required></div>
@@ -1937,26 +1950,19 @@
 
   async function saveProfile(form) {
     const mode = form.dataset.mode;
-    const errBox = form.querySelector(".form-error");
     const btn = form.querySelector('button[type="submit"]');
     const nickInput = form.querySelector("#f-nickname");
-    errBox.hidden = true;
-    nickInput.removeAttribute("aria-invalid");
+    clearFieldErrors(form);
     const payload = collectProfile(form);
     let code = payload.friend_code.replace(/\s/g, "");
     if (/^[A-Z0-9]{12}$/.test(code)) code = code.slice(0, 4) + "-" + code.slice(4, 8) + "-" + code.slice(8);
     payload.friend_code = code;
-    if (code && !/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
-      toast("好友码格式错误", "err");
-      form.querySelector("#f-code").focus();
+    if (!payload.nickname.trim()) {
+      fieldError(form, nickInput, "昵称不能为空");
       return;
     }
-    if (!payload.nickname.trim()) {
-      errBox.textContent = "昵称不能为空";
-      errBox.hidden = false;
-      nickInput.setAttribute("aria-invalid", "true");
-      nickInput.setAttribute("aria-describedby", "profileError");
-      nickInput.focus();
+    if (code && !/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
+      fieldError(form, form.querySelector("#f-code"), "好友码格式错误");
       return;
     }
     if (btn.disabled) return;
@@ -1977,8 +1983,11 @@
       }
       refreshMe({ silent: true });
     } catch (e) {
-      errBox.textContent = e.message;
-      errBox.hidden = false;
+      const target = /好友码/.test(e.message) ? form.querySelector("#f-code")
+        : /昵称/.test(e.message) ? nickInput
+        : /介绍/.test(e.message) ? form.querySelector("#f-intro")
+        : /在线时段/.test(e.message) ? form.querySelector("#f-online") : null;
+      fieldError(form, target, e.message);
       setBusy(btn, false);
     }
   }
@@ -1993,7 +2002,6 @@
         <h2 id="pwTitle" class="modal-title">修改密码</h2>
         <p class="hint">改完之后，其他设备会被退出登录。</p>
         <form data-form="password" novalidate>
-          <div class="form-error" id="pwError" role="alert" hidden></div>
           <label for="pw-old">原密码</label>
           <input id="pw-old" type="password" autocomplete="current-password" required>
           <label for="pw-new">新密码（至少 6 位）</label>
@@ -2009,22 +2017,12 @@
   }
 
   async function doChangePassword(form) {
-    const errBox = form.querySelector(".form-error");
     const btn = form.querySelector('button[type="submit"]');
     const oldInput = form.querySelector("#pw-old");
     const newInput = form.querySelector("#pw-new");
     const new2Input = form.querySelector("#pw-new2");
-    const showError = (msg, el) => {
-      errBox.textContent = msg;
-      errBox.hidden = false;
-      [oldInput, newInput, new2Input].forEach((x) => x.removeAttribute("aria-invalid"));
-      if (el) {
-        el.setAttribute("aria-invalid", "true");
-        el.setAttribute("aria-describedby", "pwError");
-        el.focus();
-      }
-    };
-    errBox.hidden = true;
+    const showError = (msg, el) => fieldError(form, el, msg);
+    clearFieldErrors(form);
     if (!oldInput.value) return showError("请输入原密码", oldInput);
     if (newInput.value.length < 6) return showError("新密码至少 6 位", newInput);
     if (newInput.value !== new2Input.value) return showError("两次输入的新密码不一样", new2Input);
@@ -2036,7 +2034,7 @@
       if (entry && entry.kind === "password") popModal(entry);
       toast("密码已修改，其他设备已退出登录");
     } catch (e) {
-      showError(e.message);
+      showError(e.message, /新密码/.test(e.message) ? newInput : oldInput);
       setBusy(btn, false);
     }
   }
@@ -2050,7 +2048,6 @@
         <h2 id="delTitle" class="modal-title">注销账号</h2>
         <p class="hint">注销后，你的交友卡、动态、评论和私信都会被删除，找不回来。输入密码确认。</p>
         <form data-form="delete-account" novalidate>
-          <div class="form-error" role="alert" hidden></div>
           <label for="del-pw">密码</label>
           <input id="del-pw" type="password" autocomplete="current-password" required>
           <button type="submit" class="btn btn-danger btn-block btn-submit">确认注销，删除一切</button>
@@ -2062,14 +2059,11 @@
   }
 
   async function doDeleteAccount(form) {
-    const errBox = form.querySelector(".form-error");
     const btn = form.querySelector('button[type="submit"]');
     const input = form.querySelector("#del-pw");
-    errBox.hidden = true;
+    clearFieldErrors(form);
     if (!input.value) {
-      errBox.textContent = "请输入密码";
-      errBox.hidden = false;
-      input.focus();
+      fieldError(form, input, "请输入密码");
       return;
     }
     if (btn.disabled) return;
@@ -2088,8 +2082,7 @@
       show("plaza");
       loadStats();
     } catch (e) {
-      errBox.textContent = e.message;
-      errBox.hidden = false;
+      fieldError(form, input, e.message);
       setBusy(btn, false);
     }
   }
