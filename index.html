@@ -735,12 +735,9 @@ function renderMe(){
     area.innerHTML=`
     <div class="me-preview"><p class="hint">别人看到的你 · ${me.followers} 人关注你 · 你关注了 ${me.following_count} 人</p>
       ${cardHtml(me)}</div>
-    <div class="panel" style="margin-top:18px">
-      <h2>编辑交友卡</h2>
-      <p class="hint">改完记得保存，广场和随机遇见里都会更新。</p>
-      ${profileFields(me)}
-      <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:22px" onclick="saveProfile()">保存交友卡</button>
-      <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="logout()">退出登录</button>
+    <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
+      <button class="btn btn-primary" onclick="showEditModal()">编辑交友卡</button>
+      <button class="btn btn-ghost" onclick="logout()">退出登录</button>
     </div>
     <div class="feed" style="margin-top:26px">
       <div class="section-head"><h2>我的动态</h2></div>
@@ -812,6 +809,22 @@ async function saveProfileModal(){
     me=user;renderNav();closeProfileModal();
     toast("交友卡已保存，你的卡已经上广场了");
     show("plaza");loadStats();
+  }catch(e){toast(e.message);}
+}
+function showEditModal(){
+  const box=$("#profileModal");if(!box||!me)return;
+  box.innerHTML=`<div class="modal-mask"><div class="modal">
+    <h2>编辑交友卡</h2>
+    <p class="hint">改完记得保存，广场和随机遇见里都会更新。好友码和标签要填上，卡才会推到广场。</p>
+    ${profileFields(me)}
+    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:22px" onclick="saveEditModal()">保存交友卡</button>
+    <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="closeProfileModal()">取消</button>
+  </div></div>`;
+}
+async function saveEditModal(){
+  try{
+    const {user}=await post("/api/me",collectProfile());
+    me=user;renderNav();closeProfileModal();toast("交友卡已保存");renderMe();
   }catch(e){toast(e.message);}
 }
 async function saveProfile(){
