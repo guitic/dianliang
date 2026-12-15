@@ -366,6 +366,8 @@ def clean_profile(data):
     except (TypeError, ValueError):
         wings = 0
     tags = [t for t in data.get("tags", []) if t in TAGS][:4]
+    if not tags:
+        raise ValueError("请选择标签")
     intro = str(data.get("intro", "")).strip()[:200]
     online_time = str(data.get("online_time", "")).strip()[:30]
     friend_code = str(data.get("friend_code", "")).strip().upper().replace(" ", "")
