@@ -275,7 +275,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
   <section class="view" id="view-match">
     <div class="match-wrap">
       <div class="section-head" style="justify-content:center"><h2>随机遇见</h2></div>
-      <p class="hint">点亮蜡烛，遇见一位有缘的旅人。优先同平台，方便直接加好友。</p>
+      <p class="hint">点亮蜡烛，遇见一位有缘的旅人。光遇全平台互通，抽到谁都能一起玩。</p>
       <button class="candle-btn" id="matchBtn" onclick="doMatch()">
         <svg width="34" height="46" viewBox="0 0 26 34" aria-hidden="true">
           <path class="flame" d="M13 1 C16 6 18 9 18 13 a5 5 0 1 1 -10 0 C8 9 10 6 13 1Z" fill="#e8a33d"/>
@@ -322,11 +322,10 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
 
 <script>
 const TAGS=["固玩","监护","崽崽","跑图搭子","互心互火","弹琴","拍照","萌新求带","带萌新","献祭搭子"];
-const PLATFORMS=["iOS","安卓官服","安卓渠道服","PC","Switch"];
 const COLORS=["#2e6f73","#d96f4e","#e8a33d","#5b5f97","#8a7ca8","#3f7d5c","#b3402e","#33586e"];
 const VIEWS=[["plaza","广场"],["match","随机遇见"],["community","社区"],["messages","私信"],["me","我的"]];
 let me=null, unread=0, curView="plaza";
-let filterTag="", filterPlatform="", filterQ="";
+let filterTag="", filterQ="";
 let matchedIds=[], chatWith=null, chatTimer=null;
 let pickedTags=new Set(), pickedColor=COLORS[0], authMode="login";
 
@@ -345,7 +344,7 @@ function timeAgo(ts){const d=Date.now()/1000-ts;
   if(d<60)return"刚刚"; if(d<3600)return Math.floor(d/60)+" 分钟前";
   if(d<86400)return Math.floor(d/3600)+" 小时前"; return Math.floor(d/86400)+" 天前";}
 function avatar(u,cls=""){return `<div class="avatar ${cls}" style="background:${esc(u.avatar_color)}">${esc((u.nickname||"?")[0])}</div>`;}
-function metaLine(u){return `${esc(u.platform)} · ${u.wings} 翼${u.online_time?" · "+esc(u.online_time):""}`;}
+function metaLine(u){return `${u.wings} 翼${u.online_time?" · "+esc(u.online_time):""}`;}
 function tagHtml(u){return u.tags.length?`<div class="tags">${u.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>`:"";}
 
 function cardHtml(u,extra=""){
@@ -416,17 +415,13 @@ function renderFilters(){
   $("#tagFilters").innerHTML=
     `<button class="chip ${!filterTag?"on":""}" onclick="setTag('')">全部</button>`+
     TAGS.map(t=>`<button class="chip ${filterTag===t?"on":""}" onclick="setTag('${t}')">${t}</button>`).join("")+
-    `<select onchange="filterPlatform=this.value;loadCards()" aria-label="按平台筛选">
-       <option value="">全部平台</option>
-       ${PLATFORMS.map(p=>`<option ${filterPlatform===p?"selected":""}>${p}</option>`).join("")}
-     </select>
-     <input class="search" placeholder="搜昵称或介绍" value="${esc(filterQ)}"
+    `<input class="search" placeholder="搜昵称或介绍" value="${esc(filterQ)}"
        oninput="filterQ=this.value;clearTimeout(this._h);this._h=setTimeout(loadCards,350)">`;
 }
 function setTag(t){filterTag=t;renderFilters();loadCards();}
 async function loadCards(){
   renderFilters();
-  const q=new URLSearchParams({tag:filterTag,platform:filterPlatform,q:filterQ});
+  const q=new URLSearchParams({tag:filterTag,q:filterQ});
   try{
     const {cards}=await api("/api/cards?"+q);
     $("#cardGrid").innerHTML=cards.length?cards.map(u=>cardHtml(u)).join("")
@@ -626,11 +621,7 @@ function profileFields(u={}){
   pickedTags=new Set(u.tags||[]);pickedColor=u.avatar_color||COLORS[0];
   return `
     <label>游戏昵称</label><input id="f-nickname" maxlength="20" value="${esc(u.nickname||"")}" placeholder="比如：云野的风">
-    <div class="two">
-      <div><label>平台</label><select id="f-platform">
-        ${PLATFORMS.map(p=>`<option ${u.platform===p?"selected":""}>${p}</option>`).join("")}</select></div>
-      <div><label>几翼（0-15）</label><input id="f-wings" type="number" min="0" max="15" value="${u.wings??0}"></div>
-    </div>
+    <label>几翼（0-15）</label><input id="f-wings" type="number" min="0" max="15" value="${u.wings??0}">
     <label>常在线时段</label><input id="f-online" maxlength="30" value="${esc(u.online_time||"")}" placeholder="比如：晚上 8 点后">
     <label>想找什么（最多选 4 个）</label>
     <div class="tag-pick" id="tagPick">${TAGS.map(t=>
@@ -655,7 +646,7 @@ function pickColor(c,btn){
   btn.classList.add("on");
 }
 function collectProfile(){
-  return {nickname:$("#f-nickname").value,platform:$("#f-platform").value,
+  return {nickname:$("#f-nickname").value,
     wings:$("#f-wings").value,online_time:$("#f-online").value,
     tags:[...pickedTags],intro:$("#f-intro").value,
     friend_code:$("#f-code").value,avatar_color:pickedColor};

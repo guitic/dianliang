@@ -21,7 +21,6 @@ PORT = int(os.environ.get("PORT", "8765"))
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")
 SEED_DEMO = os.environ.get("SEED_DEMO", "") == "1"
 
-PLATFORMS = ["iOS", "安卓官服", "安卓渠道服", "PC", "Switch"]
 TAGS = ["固玩", "监护", "崽崽", "跑图搭子", "互心互火", "弹琴", "拍照", "萌新求带", "带萌新", "献祭搭子"]
 PHONE_RE = re.compile(r"1[3-9]\d{9}")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
@@ -63,7 +62,7 @@ def init_db():
             password_hash TEXT NOT NULL,
             salt TEXT NOT NULL,
             nickname TEXT NOT NULL,
-            platform TEXT NOT NULL DEFAULT 'iOS',
+            platform TEXT NOT NULL DEFAULT '',
             wings INTEGER NOT NULL DEFAULT 0,
             online_time TEXT NOT NULL DEFAULT '',
             tags TEXT NOT NULL DEFAULT '[]',
@@ -143,12 +142,12 @@ def hash_password(password, salt):
 def make_user(conn, username, password, profile):
     salt = secrets.token_hex(16)
     cur = conn.execute(
-        """INSERT INTO users(username,password_hash,salt,nickname,platform,wings,online_time,
+        """INSERT INTO users(username,password_hash,salt,nickname,wings,online_time,
            tags,intro,friend_code,avatar_color,created_at,last_seen)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             username.lower(), hash_password(password, salt), salt,
-            profile["nickname"], profile["platform"], profile["wings"], profile["online_time"],
+            profile["nickname"], profile["wings"], profile["online_time"],
             json.dumps(profile["tags"], ensure_ascii=False), profile["intro"],
             profile["friend_code"], profile["avatar_color"], int(time.time()), int(time.time()),
         ),
@@ -158,29 +157,29 @@ def make_user(conn, username, password, profile):
 
 def seed_demo(conn):
     demo = [
-        ("demo_yunye", "云野的风", "iOS", 10, "晚上 8 点后", ["固玩", "跑图搭子"],
+        ("demo_yunye", "云野的风", 10, "晚上 8 点后", ["固玩", "跑图搭子"],
          "老玩家，跑图路线熟，喜欢慢慢飞不赶时间。想找个能长期一起跑图聊天的固玩。（示例卡）",
          "SKY-DEMO-0001", "#2e6f73"),
-        ("demo_xiagu", "霞谷滑雪人", "安卓官服", 8, "周末全天", ["拍照", "弹琴"],
+        ("demo_xiagu", "霞谷滑雪人", 8, "周末全天", ["拍照", "弹琴"],
          "霞谷常驻，爱拍照爱弹琴，曲库不小。欢迎来听歌，也欢迎教我新曲子。（示例卡）",
          "SKY-DEMO-0002", "#d96f4e"),
-        ("demo_mengxin", "刚出晨岛", "iOS", 3, "晚上 9 点后", ["萌新求带", "崽崽"],
+        ("demo_mengxin", "刚出晨岛", 3, "晚上 9 点后", ["萌新求带", "崽崽"],
          "刚玩两周，雨林还不敢一个人去。想找个耐心的监护，教我跑图和献祭。（示例卡）",
          "SKY-DEMO-0003", "#e8a33d"),
-        ("demo_mutu", "墓土巡逻队", "安卓渠道服", 11, "深夜", ["献祭搭子", "带萌新"],
+        ("demo_mutu", "墓土巡逻队", 11, "深夜", ["献祭搭子", "带萌新"],
          "每周献祭不落，墓土闭着眼走。萌新跟紧我，别怕冥龙。（示例卡）",
          "SKY-DEMO-0004", "#5b5f97"),
-        ("demo_huxin", "互心小能手", "PC", 9, "每天早上", ["互心互火"],
+        ("demo_huxin", "互心小能手", 9, "每天早上", ["互心互火"],
          "稳定互心互火，每天早上上线点火送心，从不拖欠。来几个长期互心的朋友。（示例卡）",
          "SKY-DEMO-0005", "#8a7ca8"),
-        ("demo_jinge", "禁阁读书人", "iOS", 10, "下午", ["固玩", "拍照"],
+        ("demo_jinge", "禁阁读书人", 10, "下午", ["固玩", "拍照"],
          "喜欢在禁阁和云巢挂机看风景，偶尔跑图。想找个安静的搭子，一起看日落。（示例卡）",
          "SKY-DEMO-0006", "#3f7d5c"),
     ]
     ids = []
-    for username, nick, plat, wings, online, tags, intro, code, color in demo:
+    for username, nick, wings, online, tags, intro, code, color in demo:
         ids.append(make_user(conn, username, "demo1234", {
-            "nickname": nick, "platform": plat, "wings": wings, "online_time": online,
+            "nickname": nick, "wings": wings, "online_time": online,
             "tags": tags, "intro": intro, "friend_code": code, "avatar_color": color,
         }))
     posts = [
@@ -201,9 +200,6 @@ def clean_profile(data):
     nickname = str(data.get("nickname", "")).strip()[:20]
     if not nickname:
         raise ValueError("昵称不能为空")
-    platform = data.get("platform", "iOS")
-    if platform not in PLATFORMS:
-        platform = "iOS"
     try:
         wings = max(0, min(15, int(data.get("wings", 0))))
     except (TypeError, ValueError):
@@ -219,7 +215,7 @@ def clean_profile(data):
         if PHONE_RE.search(text):
             raise ValueError("公开资料里不要留手机号，只留游戏好友码就好")
     return {
-        "nickname": nickname, "platform": platform, "wings": wings,
+        "nickname": nickname, "wings": wings,
         "online_time": online_time, "tags": tags, "intro": intro,
         "friend_code": friend_code, "avatar_color": color,
     }
@@ -245,7 +241,7 @@ def public_users(conn, rows, viewer_id=None):
             f"SELECT blocked_id FROM blocks WHERE blocker_id=? AND blocked_id IN ({marks})",
             [viewer_id] + ids)}
     return [{
-        "id": r["id"], "nickname": r["nickname"], "platform": r["platform"],
+        "id": r["id"], "nickname": r["nickname"],
         "wings": r["wings"], "online_time": r["online_time"],
         "tags": json.loads(r["tags"]), "intro": r["intro"],
         "friend_code": r["friend_code"], "avatar_color": r["avatar_color"],
@@ -398,7 +394,6 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/cards":
             tag = qs.get("tag", [""])[0]
-            platform = qs.get("platform", [""])[0]
             q = qs.get("q", [""])[0].strip()
 
             def compute_cards():
@@ -406,8 +401,6 @@ class Handler(BaseHTTPRequestHandler):
                     "SELECT * FROM users ORDER BY last_seen DESC, id DESC LIMIT 200").fetchall()
                 picked = []
                 for row in rows:
-                    if platform and row["platform"] != platform:
-                        continue
                     if tag and tag not in json.loads(row["tags"]):
                         continue
                     if q and q not in row["nickname"] and q not in row["intro"]:
@@ -423,7 +416,7 @@ class Handler(BaseHTTPRequestHandler):
 
             if my_id:
                 return self.send_json(compute_cards())
-            return self.send_cached(f"cards:{tag}:{platform}:{q}", compute_cards)
+            return self.send_cached(f"cards:{tag}:{q}", compute_cards)
 
         m = re.fullmatch(r"/api/users/(\d+)", path)
         if m:
@@ -453,9 +446,7 @@ class Handler(BaseHTTPRequestHandler):
                 pool.append(row)
             if not pool:
                 return self.send_json({"user": None, "message": "现在还没有其他旅人，晚点再来点亮蜡烛吧"})
-            same = [r for r in pool if r["platform"] == me["platform"]]
-            # 优先同平台（能直接加好友），同平台没人时全池随机
-            chosen = secrets.choice(same) if same and secrets.randbelow(10) < 8 else secrets.choice(pool)
+            chosen = secrets.choice(pool)
             return self.send_json({"user": public_user(conn, chosen, my_id)})
 
         if path == "/api/posts":
@@ -579,9 +570,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me":
             profile = clean_profile(data)
             conn.execute(
-                """UPDATE users SET nickname=?,platform=?,wings=?,online_time=?,tags=?,
+                """UPDATE users SET nickname=?,wings=?,online_time=?,tags=?,
                    intro=?,friend_code=?,avatar_color=? WHERE id=?""",
-                (profile["nickname"], profile["platform"], profile["wings"], profile["online_time"],
+                (profile["nickname"], profile["wings"], profile["online_time"],
                  json.dumps(profile["tags"], ensure_ascii=False), profile["intro"],
                  profile["friend_code"], profile["avatar_color"], my_id))
             conn.commit()
