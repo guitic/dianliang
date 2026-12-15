@@ -694,6 +694,33 @@ class Handler(BaseHTTPRequestHandler):
             row = conn.execute("SELECT * FROM users WHERE id=?", (my_id,)).fetchone()
             return self.send_json({"user": public_user(conn, row, my_id)})
 
+        if path == "/api/change-password":
+            old_pw = str(data.get("old_password", ""))
+            new_pw = str(data.get("new_password", ""))
+            if len(new_pw) < 6:
+                raise ValueError("新密码至少 6 位")
+            if not hmac.compare_digest(hash_password(old_pw, me["salt"]), me["password_hash"]):
+                raise ValueError("原密码不对")
+            salt = secrets.token_hex(16)
+            conn.execute("UPDATE users SET password_hash=?,salt=? WHERE id=?",
+                         (hash_password(new_pw, salt), salt, my_id))
+            # 其他设备全部下线，只保留当前会话
+            cookie = self.headers.get("Cookie", "")
+            m = re.search(r"session=([A-Za-z0-9_\-]+)", cookie)
+            keep = hashlib.sha256(m.group(1).encode()).hexdigest() if m else ""
+            conn.execute("DELETE FROM sessions WHERE user_id=? AND token_hash!=?", (my_id, keep))
+            conn.commit()
+            return self.send_json({"ok": True})
+
+        if path == "/api/delete-account":
+            pw = str(data.get("password", ""))
+            if not hmac.compare_digest(hash_password(pw, me["salt"]), me["password_hash"]):
+                raise ValueError("密码不对，账号没有删除")
+            conn.execute("DELETE FROM users WHERE id=?", (my_id,))
+            conn.commit()
+            return self.send_json({"ok": True},
+                                  extra_headers={"Set-Cookie": "session=; Path=/; Max-Age=0"})
+
         m = re.fullmatch(r"/api/follow/(\d+)", path)
         if m:
             target = int(m.group(1))

@@ -737,7 +737,9 @@ function renderMe(){
       ${cardHtml(me)}</div>
     <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
       <button class="btn btn-primary" onclick="showEditModal()">编辑交友卡</button>
+      <button class="btn btn-ghost" onclick="showPasswordModal()">修改密码</button>
       <button class="btn btn-ghost" onclick="logout()">退出登录</button>
+      <button class="btn btn-ghost" style="color:#b3402e" onclick="showDeleteModal()">注销账号</button>
     </div>
     <div class="feed" style="margin-top:26px">
       <div class="section-head"><h2>我的动态</h2></div>
@@ -825,6 +827,41 @@ async function saveEditModal(){
   try{
     const {user}=await post("/api/me",collectProfile());
     me=user;renderNav();closeProfileModal();toast("交友卡已保存");renderMe();
+  }catch(e){toast(e.message);}
+}
+function showPasswordModal(){
+  $("#profileModal").innerHTML=`<div class="modal-mask"><div class="modal">
+    <h2>修改密码</h2>
+    <p class="hint">改完之后，其他设备会被退出登录。</p>
+    <label>原密码</label><input id="pw-old" type="password" autocomplete="current-password">
+    <label>新密码（至少 6 位）</label><input id="pw-new" type="password" autocomplete="new-password">
+    <label>再输一遍新密码</label><input id="pw-new2" type="password" autocomplete="new-password">
+    <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:22px" onclick="doChangePassword()">确认修改</button>
+    <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="closeProfileModal()">取消</button>
+  </div></div>`;
+}
+async function doChangePassword(){
+  const oldPw=$("#pw-old").value,newPw=$("#pw-new").value,newPw2=$("#pw-new2").value;
+  if(newPw!==newPw2){toast("两次输入的新密码不一样");return;}
+  try{
+    await post("/api/change-password",{old_password:oldPw,new_password:newPw});
+    closeProfileModal();toast("密码已修改，其他设备已退出登录");
+  }catch(e){toast(e.message);}
+}
+function showDeleteModal(){
+  $("#profileModal").innerHTML=`<div class="modal-mask"><div class="modal">
+    <h2>注销账号</h2>
+    <p class="hint">注销后，你的交友卡、动态、评论和私信都会被删除，找不回来。输入密码确认。</p>
+    <label>密码</label><input id="del-pw" type="password" autocomplete="current-password">
+    <button class="btn" style="width:100%;justify-content:center;margin-top:22px;background:#b3402e;color:#fff" onclick="doDeleteAccount()">确认注销，删除一切</button>
+    <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="closeProfileModal()">取消</button>
+  </div></div>`;
+}
+async function doDeleteAccount(){
+  try{
+    await post("/api/delete-account",{password:$("#del-pw").value});
+    closeProfileModal();me=null;unread=0;chatWith=null;renderNav();
+    toast("账号已注销，有缘再见");show("plaza");loadStats();
   }catch(e){toast(e.message);}
 }
 async function saveProfile(){
