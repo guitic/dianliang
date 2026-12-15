@@ -368,7 +368,11 @@ def clean_profile(data):
     tags = [t for t in data.get("tags", []) if t in TAGS][:4]
     intro = str(data.get("intro", "")).strip()[:200]
     online_time = str(data.get("online_time", "")).strip()[:30]
-    friend_code = str(data.get("friend_code", "")).strip()[:64]
+    friend_code = str(data.get("friend_code", "")).strip().upper().replace(" ", "")
+    if re.fullmatch(r"[A-Z0-9]{12}", friend_code):
+        friend_code = f"{friend_code[:4]}-{friend_code[4:8]}-{friend_code[8:]}"
+    if friend_code and not re.fullmatch(r"[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}", friend_code):
+        raise ValueError("好友码格式不对，要像 7CSM-09W9-0JXY 这样（4位-4位-4位）")
     color = str(data.get("avatar_color", "#2e6f73"))
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         color = "#2e6f73"
