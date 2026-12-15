@@ -675,19 +675,31 @@
   function renderFilterChips() {
     const box = $("#tagChips");
     if (!box) return;
-    const all = [{ tag: "", label: "全部" }].concat(TAGS.map((t) => ({ tag: t, label: t })));
-    box.innerHTML = all.map(({ tag, label }) => {
-      const on = state.filterTag === tag;
-      return `<button type="button" class="chip ${on ? "on" : ""}" data-action="filter-tag" data-tag="${esc(tag)}" aria-pressed="${on}">${esc(label)}</button>`;
-    }).join("");
+    const label = state.filterTag || "全部";
+    box.innerHTML = `<button type="button" class="chip chip-filter ${state.filterTag ? "on" : ""}" data-action="open-tag-filter" aria-haspopup="dialog">标签：${esc(label)}<span class="chip-caret" aria-hidden="true">▾</span></button>`;
   }
 
   function syncFilterChips() {
-    $$("#tagChips .chip").forEach((btn) => {
-      const on = (btn.dataset.tag || "") === state.filterTag;
-      btn.classList.toggle("on", on);
-      btn.setAttribute("aria-pressed", String(on));
+    renderFilterChips();
+  }
+
+  function openTagFilter() {
+    const all = [{ tag: "", label: "全部" }].concat(TAGS.map((t) => ({ tag: t, label: t })));
+    const entry = pushModal({
+      className: "modal-form modal-tags",
+      labelledBy: "tagFilterTitle",
+      html: `<button type="button" class="modal-x" data-action="modal-close" aria-label="关闭">${ICONS.close}</button>
+      <div class="modal-pad">
+        <h2 id="tagFilterTitle" class="modal-title">选择标签</h2>
+        <div class="tag-pick tag-pick-modal" role="group" aria-label="按标签筛选">
+          ${all.map(({ tag, label }) => {
+            const on = state.filterTag === tag;
+            return `<button type="button" class="chip ${on ? "on" : ""}" data-action="filter-tag" data-tag="${esc(tag)}" aria-pressed="${on}">${esc(label)}</button>`;
+          }).join("")}
+        </div>
+      </div>`,
     });
+    entry.kind = "tag-filter";
   }
 
   function cardHtml(user, extra = "") {
@@ -2274,8 +2286,11 @@
       }
       loadPosts();
     },
+    "open-tag-filter": () => openTagFilter(),
     "filter-tag": (el) => {
       state.filterTag = el.dataset.tag || "";
+      const top = modalStack[modalStack.length - 1];
+      if (top && top.kind === "tag-filter") popModal(top);
       syncFilterChips();
       loadCards();
     },

@@ -376,6 +376,9 @@ main { max-width: 1120px; margin: 0 auto; padding: 8px 18px 96px; outline: none;
   transition: background-color .18s, color .18s, border-color .18s;
 }
 .chip.on { background: var(--teal); border-color: var(--teal); color: var(--on-dark); font-weight: 600; }
+.chip-filter { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.chip-caret { font-size: 11px; opacity: .7; }
+.tag-pick-modal { margin-top: 14px; }
 
 .search-box { position: relative; width: 240px; margin-left: auto; flex: none; }
 .search-box.wide { width: 100%; margin: 0 0 16px; }
