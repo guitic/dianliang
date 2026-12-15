@@ -1820,8 +1820,8 @@
         </div>
         <label for="f-intro">一句话介绍</label>
         <textarea id="f-intro" maxlength="200" rows="3" placeholder="你的玩法、性格、想找什么样的搭子…">${esc(user.intro || "")}</textarea>
-        <label for="f-code">游戏好友码（别人复制后去游戏里加你）</label>
-        <input id="f-code" maxlength="14" value="${esc(user.friend_code || "")}" placeholder="如 7CSM-09W9-0JXY" autocapitalize="characters" spellcheck="false">
+        <label for="f-code">游戏好友码</label>
+        <input id="f-code" maxlength="14" value="${esc(user.friend_code || "")}" placeholder="" autocapitalize="characters" spellcheck="false">
         <label>头像</label>
         <div class="avatar-edit">
           <span id="avatarPreview">${preview}</span>
