@@ -1947,9 +1947,10 @@
     if (/^[A-Z0-9]{12}$/.test(code)) code = code.slice(0, 4) + "-" + code.slice(4, 8) + "-" + code.slice(8);
     payload.friend_code = code;
     if (code && !/^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
-      errBox.textContent = "好友码格式不对，要像 7CSM-09W9-0JXY 这样（4位-4位-4位）";
+      errBox.textContent = "好友码格式错误";
       errBox.hidden = false;
-      form.querySelector("#f-code").focus();
+      toast("好友码格式错误", "err");
+      errBox.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     if (!payload.nickname.trim()) {
