@@ -170,7 +170,8 @@ def init_db():
             friend_code TEXT NOT NULL DEFAULT '',
             avatar_color TEXT NOT NULL DEFAULT '#2e6f73',
             created_at INTEGER NOT NULL,
-            last_seen INTEGER NOT NULL DEFAULT 0
+            last_seen INTEGER NOT NULL DEFAULT 0,
+            profile_complete INTEGER NOT NULL DEFAULT 1
         );
         CREATE TABLE IF NOT EXISTS sessions(
             token_hash TEXT PRIMARY KEY,
@@ -230,6 +231,11 @@ def init_db():
         """
     )
     conn.commit()
+    cols = [r[1] for r in conn.execute("PRAGMA table_info(users)")]
+    if "profile_complete" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN profile_complete INTEGER NOT NULL DEFAULT 1")
+        conn.commit()
+
     if SEED_DEMO and conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"] == 0:
         seed_demo(conn)
     conn.close()
@@ -239,17 +245,17 @@ def hash_password(password, salt):
     return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000).hex()
 
 
-def make_user(conn, username, password, profile):
+def make_user(conn, username, password, profile, profile_complete=1):
     salt = secrets.token_hex(16)
     cur = conn.execute(
         """INSERT INTO users(username,password_hash,salt,nickname,wings,online_time,
-           tags,intro,friend_code,avatar_color,created_at,last_seen)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+           tags,intro,friend_code,avatar_color,created_at,last_seen,profile_complete)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             username.lower(), hash_password(password, salt), salt,
             profile["nickname"], profile["wings"], profile["online_time"],
             json.dumps(profile["tags"], ensure_ascii=False), profile["intro"],
-            profile["friend_code"], profile["avatar_color"], int(time.time()), int(time.time()),
+            profile["friend_code"], profile["avatar_color"], int(time.time()), int(time.time()), profile_complete,
         ),
     )
     return cur.lastrowid
@@ -350,6 +356,7 @@ def public_users(conn, rows, viewer_id=None):
         "is_following": r["id"] in following_set,
         "is_blocked": r["id"] in blocked_set,
         "is_me": viewer_id == r["id"],
+        "profile_complete": bool(r["profile_complete"]),
     } for r in rows]
 
 
@@ -640,8 +647,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("密码至少 6 位")
             if conn.execute("SELECT 1 FROM users WHERE username=?", (username.lower(),)).fetchone():
                 raise ValueError("这个用户名被占用了，换一个")
-            profile = clean_profile(data)
-            uid = make_user(conn, username, password, profile)
+            profile = {"nickname": username[:20], "wings": 0, "online_time": "",
+                       "tags": [], "intro": "", "friend_code": "", "avatar_color": "#2e6f73"}
+            uid = make_user(conn, username, password, profile, profile_complete=0)
             conn.commit()
             headers = self.start_session(conn, uid)
             row = conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
@@ -678,7 +686,7 @@ class Handler(BaseHTTPRequestHandler):
             profile = clean_profile(data)
             conn.execute(
                 """UPDATE users SET nickname=?,wings=?,online_time=?,tags=?,
-                   intro=?,friend_code=?,avatar_color=? WHERE id=?""",
+                   intro=?,friend_code=?,avatar_color=?,profile_complete=1 WHERE id=?""",
                 (profile["nickname"], profile["wings"], profile["online_time"],
                  json.dumps(profile["tags"], ensure_ascii=False), profile["intro"],
                  profile["friend_code"], profile["avatar_color"], my_id))
