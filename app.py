@@ -20,6 +20,14 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent
+STATIC_DIR = (ROOT / "static").resolve()
+STATIC_TYPES = {
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+}
 DB_PATH = os.environ.get("DB_PATH", str(ROOT / "dianliang.db"))
 PORT = int(os.environ.get("PORT", "8765"))
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")
@@ -518,10 +526,28 @@ class Handler(BaseHTTPRequestHandler):
         conn.commit()
         return {"Set-Cookie": f"session={token}; HttpOnly; SameSite=Lax; Path=/; Max-Age={30*86400}"}
 
+    def serve_static(self, path):
+        """只读提供 static/ 下的前端资源（文件名白名单，禁止路径穿越）。"""
+        name = path[len("/static/"):]
+        if not re.fullmatch(r"[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9]+)+", name):
+            return self.send_json({"error": "找不到这个地址"}, 404)
+        target = (STATIC_DIR / name).resolve()
+        if target.parent != STATIC_DIR or not target.is_file():
+            return self.send_json({"error": "找不到这个地址"}, 404)
+        data = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", STATIC_TYPES.get(target.suffix, "application/octet-stream"))
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(data)
+
     # ---------- 路由 ----------
     def do_GET(self):
         parsed = urlparse(self.path)
         path, qs = parsed.path, parse_qs(parsed.query)
+        if path.startswith("/static/"):
+            return self.serve_static(path)
         if path in ("/", "/index.html"):
             try:
                 c = db()

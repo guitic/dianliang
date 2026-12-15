@@ -20,6 +20,13 @@ SEED_DEMO=1 python3 app.py  # 首次启动写入示例卡和示例动态（仅�
 
 环境变量：`PORT`、`DB_PATH`（SQLite 文件路径）、`ADMIN_TOKEN`（管理员删动态时在请求头带 `X-Admin-Token`）、`SEED_DEMO`。
 
+## 前端结构
+
+- `index.html`：语义化页面骨架，不含内联事件与内联样式。
+- `static/app.css`：响应式样式（桌面 / 平板 / 手机三档；手机端底部导航、底部抽屉弹窗、支持 `prefers-reduced-motion`）。
+- `static/app.js`：`data-action` 事件委托、hash 路由、弹窗栈（焦点陷阱 / ESC 关闭 / 滚动锁定）、表单校验与按钮加载态、草稿保留、私信轮询。
+- 静态资源由 `app.py` 的 `/static/*` 路由提供（文件名白名单，防路径穿越）。
+
 ## 安全设计
 
 - 密码 PBKDF2 哈希存储，会话 Cookie 为 HttpOnly。
