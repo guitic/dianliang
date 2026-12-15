@@ -93,6 +93,9 @@ main{max-width:1120px;margin:0 auto;padding:8px 18px 90px}
 .section-head h2{font-family:var(--font-display);font-size:27px;margin:0}
 .section-head span{color:var(--muted);font-size:14px}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0;align-items:center}
+.chip-row{display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:0}
+.chip{flex:none}
+.loading{grid-column:1/-1;text-align:center;color:var(--muted);padding:44px 20px;font-size:15px}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;
   padding:6px 15px;font-size:14px;transition:background-color .18s,color .18s}
 .chip.on{background:var(--teal);border-color:var(--teal);color:var(--on-dark);font-weight:600}
@@ -136,6 +139,9 @@ main{max-width:1120px;margin:0 auto;padding:8px 18px 90px}
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   font-size:16px;font-weight:700;color:var(--amber-ink);transition:transform .18s}
 .candle-btn:active{transform:scale(.96)}
+.candle-btn{transition:width .35s,height .35s,margin .35s,font-size .35s,transform .18s}
+.candle-btn.small{width:86px;height:86px;font-size:13px;margin-top:14px}
+.candle-btn.small svg{width:20px;height:27px}
 .match-result{margin-top:26px;text-align:left;animation:rise .45s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 
@@ -143,6 +149,11 @@ main{max-width:1120px;margin:0 auto;padding:8px 18px 90px}
 .feed{max-width:680px;margin:0 auto}
 .composer{background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--shadow);margin:18px 0}
 .composer .row{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.composer{padding:12px 14px}
+.composer textarea{height:48px;min-height:48px;transition:min-height .25s}
+.composer:not(.open) .row{display:none}
+.composer.open{padding:18px}
+.composer.open textarea{height:auto;min-height:96px}
 .hint{color:var(--muted);font-size:13px}
 .post{background:var(--card);border-radius:22px;padding:19px 20px;box-shadow:var(--shadow);margin-bottom:16px}
 .post-head{display:flex;gap:12px;align-items:center}
@@ -220,6 +231,8 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
   .hero-stats{margin-top:16px}
   .scene{max-width:290px;margin:0 auto}
   .grid{grid-template-columns:minmax(0,1fr)}
+  .chip-row{flex-basis:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .chip-row::-webkit-scrollbar{display:none}
   .filters .search{width:100%;margin-left:0}
   .msg-layout{grid-template-columns:minmax(0,1fr)}
   .conv-list{max-height:none}
@@ -300,7 +313,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
   <section class="view" id="view-plaza" style="scroll-margin-top:76px">
     <div class="section-head"><h2>搭子广场</h2><span>每张卡都是一位旅人，复制好友码就能去游戏里加</span></div>
     <div class="filters" id="tagFilters"></div>
-    <div class="grid" id="cardGrid"></div>
+    <div class="grid" id="cardGrid"><div class="loading">正在点亮蜡烛…</div></div>
   </section>
 
   <!-- 随机遇见 -->
@@ -324,7 +337,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
     <div class="feed">
       <div class="section-head"><h2>社区动态</h2><span>跑图组队、风景、日常，都可以发在这里</span></div>
       <div id="composer"></div>
-      <div id="postList"></div>
+      <div id="postList"><div class="loading">正在加载动态…</div></div>
     </div>
   </section>
 
@@ -471,9 +484,9 @@ function scrollToPlaza(){
 /* ---------- 广场 ---------- */
 function renderFilters(){
   $("#tagFilters").innerHTML=
-    `<button class="chip ${!filterTag?"on":""}" onclick="setTag('')">全部</button>`+
+    `<div class="chip-row"><button class="chip ${!filterTag?"on":""}" onclick="setTag('')">全部</button>`+
     TAGS.map(t=>`<button class="chip ${filterTag===t?"on":""}" onclick="setTag('${t}')">${t}</button>`).join("")+
-    `<input class="search" placeholder="搜昵称或介绍" value="${esc(filterQ)}"
+    `</div><input class="search" placeholder="搜昵称或介绍" value="${esc(filterQ)}"
        oninput="filterQ=this.value;clearTimeout(this._h);this._h=setTimeout(loadCards,350)">`;
 }
 function setTag(t){filterTag=t;renderFilters();loadCards();}
@@ -491,7 +504,7 @@ async function loadCards(){
 /* ---------- 随机遇见 ---------- */
 async function doMatch(){
   if(!me)return needLogin();
-  const btn=$("#matchBtn");btn.disabled=true;
+  const btn=$("#matchBtn");btn.disabled=true;btn.classList.add("small");
   try{
     const {user,message}=await api("/api/match?exclude="+matchedIds.join(","));
     if(!user){
@@ -510,7 +523,7 @@ async function doMatch(){
 function renderComposer(){
   $("#composer").innerHTML=me?`
     <div class="composer">
-      <textarea id="postInput" maxlength="500" placeholder="今晚跑图缺搭子？霞谷的日落？写下来吧…"></textarea>
+      <textarea id="postInput" maxlength="500" placeholder="写点什么…" onfocus="this.closest('.composer').classList.add('open')"></textarea>
       <div class="row"><span class="hint">不要留手机号，只留游戏好友码</span>
       <button class="btn btn-primary btn-small" onclick="sendPost()">发动态</button></div>
     </div>`
@@ -535,6 +548,7 @@ function postHtml(p){
 }
 async function loadPosts(){
   renderComposer();
+  if(!$("#postList").children.length)$("#postList").innerHTML='<div class="loading">正在加载动态…</div>';
   try{
     const {posts}=await api("/api/posts");
     $("#postList").innerHTML=posts.length?posts.map(postHtml).join("")
