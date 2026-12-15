@@ -785,7 +785,7 @@ function showProfileModal(){
   const draft={...me,nickname:""};
   box.innerHTML=`<div class="modal-mask"><div class="modal">
     <h2>完善一下你的交友卡</h2>
-    <p class="hint">填好之后，别的旅人才能在广场和随机遇见里找到你，随时能改。</p>
+    <p class="hint">填好之后，别的旅人才能在广场和随机遇见里找到你，随时能改。好友码和标签要填上，卡才会推到广场。</p>
     ${profileFields(draft)}
     <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:22px" onclick="saveProfileModal()">保存，去广场看看</button>
     <button class="btn btn-ghost" style="width:100%;justify-content:center;margin-top:10px" onclick="closeProfileModal()">稍后再说</button>
