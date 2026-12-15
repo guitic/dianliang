@@ -23,8 +23,8 @@ SEED_DEMO=1 python3 app.py  # 首次启动写入示例卡和示例动态（仅�
 ## 前端结构
 
 - `index.html`：语义化页面骨架，不含内联事件与内联样式；`<head>` 内联一小段脚本在首屏渲染前确定主题，避免深色模式闪白。
-- `static/app.css`：设计令牌 + 响应式样式（桌面 / 平板 / 手机三档；手机端底部导航、底部抽屉弹窗、支持 `prefers-reduced-motion`）。支持两套主题：默认「晨光」浅色，`html[data-theme="dark"]` 为「夜航」深色（首屏插画同步切换为星空与月亮）。
-- `static/app.js`：`data-action` 事件委托、hash 路由、弹窗栈（焦点陷阱 / ESC 关闭 / 滚动锁定 / 焦点归还）、表单校验与按钮加载态、草稿保留、私信轮询、主题切换（localStorage 持久化，默认跟随系统 `prefers-color-scheme`）。
+- `static/app.css`：设计令牌 + 响应式样式（桌面 / 平板 / 手机三档；手机端底部导航、底部抽屉弹窗、支持 `prefers-reduced-motion`）。支持两套外观：「晨光」浅色与 `html[data-theme="dark"]`「夜航」深色（首屏插画同步切换为星空与月亮）。
+- `static/app.js`：`data-action` 事件委托、hash 路由、弹窗栈（焦点陷阱 / ESC 关闭 / 滚动锁定 / 焦点归还）、表单校验与按钮加载态、草稿保留、私信轮询、主题菜单（顶栏图标弹出「跟随系统 / 晨光 / 夜航」三选一，`localStorage["dianliang:theme"]` 存 `system|light|dark`，默认跟随系统，系统外观变化时实时切换）。
 - 静态资源由 `app.py` 的 `/static/*` 路由提供（文件名白名单，防路径穿越）。
 
 ## 主要接口

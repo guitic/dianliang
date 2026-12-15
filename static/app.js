@@ -51,6 +51,8 @@
     candle: '<svg viewBox="0 0 64 64" width="54" height="54" fill="none" aria-hidden="true"><path d="M32 8c4 6 6 9.5 6 13.5a6 6 0 1 1-12 0C26 17.5 28 14 32 8Z" fill="#e8a33d"/><rect x="22" y="30" width="20" height="24" rx="6" fill="#2e6f73"/></svg>',
     sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>',
     moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.2 8.2 0 0 1 9.5 4a8.4 8.4 0 1 0 10.5 10.5Z"/></svg>',
+    auto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8a8.2 8.2 0 0 1 0 16.4Z" fill="currentColor" stroke="none"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c.7-3.4 3.4-5 7-5s6.3 1.6 7 5"/></svg>',
     bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15Z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>',
   };
@@ -142,39 +144,104 @@
     toastTimer = setTimeout(() => el.classList.remove("on"), 2800);
   }
 
-  /* ==================== 主题（晨光 / 夜航） ==================== */
+  /* ==================== 主题（跟随系统 / 晨光 / 夜航） ==================== */
   const THEME_COLOR = { light: "#f6f1e7", dark: "#111a20" };
-  const currentTheme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-  function applyTheme(theme, persist = true) {
-    const next = theme === "dark" ? "dark" : "light";
-    document.documentElement.dataset.theme = next;
-    document.documentElement.style.colorScheme = next;
+  const THEME_PREFS = ["system", "light", "dark"];
+  const THEME_NAMES = { system: "跟随系统", light: "晨光", dark: "夜航" };
+  const systemDark = () => !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  let themePref = "system";
+
+  function readThemePref() {
+    let saved = null;
+    try { saved = localStorage.getItem(THEME_KEY); } catch { /* 隐私模式忽略 */ }
+    return THEME_PREFS.includes(saved) ? saved : "system";
+  }
+  const resolvedTheme = (pref = themePref) => (pref === "dark" || (pref === "system" && systemDark()) ? "dark" : "light");
+
+  function paintTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", THEME_COLOR[next]);
-    if (persist) {
-      try { localStorage.setItem(THEME_KEY, next); } catch { /* 隐私模式忽略 */ }
-    }
+    if (meta) meta.setAttribute("content", THEME_COLOR[theme]);
     syncThemeButton();
   }
+
+  function applyTheme(pref, persist = true) {
+    themePref = THEME_PREFS.includes(pref) ? pref : "system";
+    paintTheme(resolvedTheme());
+    if (persist) {
+      try { localStorage.setItem(THEME_KEY, themePref); } catch { /* 隐私模式忽略 */ }
+    }
+  }
+
   function syncThemeButton() {
     const btn = $("#themeBtn");
     if (!btn) return;
-    const dark = currentTheme() === "dark";
-    btn.innerHTML = dark ? ICONS.sun : ICONS.moon;
-    const label = dark ? "切换到晨光模式" : "切换到夜航模式";
+    const resolved = resolvedTheme();
+    btn.innerHTML = themePref === "system" ? ICONS.auto : (resolved === "dark" ? ICONS.moon : ICONS.sun);
+    const label = `外观主题：${THEME_NAMES[themePref]}`;
     btn.setAttribute("aria-label", label);
-    btn.setAttribute("title", label);
+    btn.setAttribute("title", label + "（点击选择）");
+    btn.setAttribute("aria-haspopup", "true");
+    if (!btn.hasAttribute("aria-expanded")) btn.setAttribute("aria-expanded", "false");
   }
-  function toggleTheme() {
-    applyTheme(currentTheme() === "dark" ? "light" : "dark");
+
+  function themeMenuHtml() {
+    return `<div class="theme-menu" id="themeMenu" role="group" aria-label="选择外观主题">
+      ${THEME_PREFS.map((p) => {
+        const on = themePref === p;
+        const icon = p === "system" ? ICONS.auto : (p === "dark" ? ICONS.moon : ICONS.sun);
+        const sub = p === "system" ? `<small>随设备外观自动切换</small>` : "";
+        return `<button type="button" class="theme-opt ${on ? "on" : ""}" data-action="set-theme" data-pref="${p}" aria-pressed="${on}">
+          <span class="theme-opt-icon" aria-hidden="true">${icon}</span>
+          <span class="theme-opt-text"><b>${THEME_NAMES[p]}</b>${sub}</span>
+          ${on ? `<span class="theme-check" aria-hidden="true">${ICONS.check}</span>` : ""}
+        </button>`;
+      }).join("")}
+    </div>`;
   }
-  function initTheme() {
-    let saved = null;
-    try { saved = localStorage.getItem(THEME_KEY); } catch { /* ignore */ }
-    if (saved !== "light" && saved !== "dark") {
-      saved = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+
+  function closeThemeMenu(refocus = false) {
+    const menu = $("#themeMenu");
+    if (!menu) return;
+    menu.remove();
+    const btn = $("#themeBtn");
+    if (btn) {
+      btn.setAttribute("aria-expanded", "false");
+      if (refocus) btn.focus({ preventScroll: true });
     }
-    applyTheme(saved, false);
+  }
+
+  function toggleThemeMenu() {
+    const btn = $("#themeBtn");
+    const host = $("#topActions");
+    if (!btn || !host) return;
+    if ($("#themeMenu")) {
+      closeThemeMenu(true);
+      return;
+    }
+    btn.setAttribute("aria-expanded", "true");
+    host.insertAdjacentHTML("beforeend", themeMenuHtml());
+    const current = host.querySelector("#themeMenu .theme-opt.on") || host.querySelector("#themeMenu .theme-opt");
+    if (current) current.focus({ preventScroll: true });
+  }
+
+  function setThemePref(pref) {
+    if (!THEME_PREFS.includes(pref)) return;
+    applyTheme(pref);
+    closeThemeMenu(true);
+    toast(`外观主题：${THEME_NAMES[pref]}`);
+  }
+
+  function initTheme() {
+    themePref = readThemePref();
+    paintTheme(resolvedTheme());
+    if (window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      const onChange = () => { if (themePref === "system") paintTheme(resolvedTheme()); };
+      if (mq.addEventListener) mq.addEventListener("change", onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    }
   }
 
   /* ==================== API 层 ==================== */
@@ -2184,7 +2251,8 @@
 
   const actions = {
     nav: (el) => { show(el.dataset.view); focusMain(); },
-    "toggle-theme": () => toggleTheme(),
+    "toggle-theme": () => toggleThemeMenu(),
+    "set-theme": (el) => setThemePref(el.dataset.pref),
     "scroll-plaza": () => scrollToPlaza(),
     "go-login": () => show("me"),
     "clear-post-search": () => {
@@ -2282,10 +2350,12 @@
     const el = event.target.closest("[data-action]");
     if (!el) {
       closeCardMenus();
+      closeThemeMenu();
       return;
     }
     const action = el.dataset.action;
     if (action !== "toggle-menu") closeCardMenus();
+    if (action !== "toggle-theme" && action !== "set-theme") closeThemeMenu();
     if (el.disabled || el.dataset.busy === "1") return;
     const fn = actions[action];
     if (fn) fn(el, event);
@@ -2355,6 +2425,7 @@
         closeTopModal();
       } else {
         closeCardMenus();
+        closeThemeMenu(true);
       }
       return;
     }

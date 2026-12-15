@@ -266,7 +266,30 @@ html[data-theme="dark"] .logo .candle-body { fill: var(--teal-ink); }
   font-variant-numeric: tabular-nums;
 }
 html[data-theme="dark"] .badge { color: #2a1208; }
-.top-actions { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+.top-actions { position: relative; margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+.theme-menu {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 45; min-width: 214px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  box-shadow: var(--shadow-lg); padding: 6px; animation: menuIn .14s var(--ease) both;
+}
+.theme-opt {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px;
+  background: none; border: none; padding: 8px 10px; border-radius: 11px;
+  color: var(--ink); text-align: left; transition: background-color .15s;
+}
+.theme-opt-icon {
+  width: 30px; height: 30px; flex: none; border-radius: 50%;
+  background: var(--paper); color: var(--muted);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.theme-opt-icon svg { width: 17px; height: 17px; }
+.theme-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.theme-opt-text b { font-size: 14px; font-weight: 600; }
+.theme-opt-text small { font-size: 12px; color: var(--muted); }
+.theme-check { color: var(--teal-ink); display: inline-flex; flex: none; }
+.theme-check svg { width: 17px; height: 17px; }
+.theme-opt.on { background: var(--amber-soft); }
+.theme-opt.on .theme-opt-icon { background: var(--card); color: var(--teal-ink); }
 .avatar-btn {
   border: none; background: none; padding: 2px; border-radius: 50%; line-height: 0;
   display: inline-flex; transition: box-shadow .18s;
@@ -890,6 +913,8 @@ footer {
   .btn-danger-ghost:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger-soft); color: var(--danger); }
   .nav-item:hover { color: var(--ink); }
   .icon-btn:hover { background: var(--paper-deep); color: var(--ink); }
+  .theme-opt:hover { background: var(--paper); }
+  .theme-opt.on:hover { background: var(--amber-soft); }
   .card:not(.skeleton-card):not(.card-static):hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--line-strong); }
   .notif-item:hover { background: var(--paper); }
   .notif-item.unread:hover { background: var(--unread-bg); }
