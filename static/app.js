@@ -1802,7 +1802,7 @@
       show("plaza");
       loadStats();
       refreshMe({ silent: true });
-      if (user && !user.profile_complete) openOnboarding();
+      if (user && (!user.profile_complete || !user.friend_code)) openOnboarding();
     } catch (e) {
       const target = /验证码/.test(e.message) ? captchaInput
         : /密码/.test(e.message) ? passwordInput : usernameInput;
@@ -1823,7 +1823,7 @@
     const preview = state.pickedAvatarImage
       ? `<span class="avatar"><img src="${esc(state.pickedAvatarImage)}" alt=""></span>`
       : `<span class="avatar" style="background:${state.pickedColor}" aria-hidden="true">${initial}</span>`;
-    return `<button type="button" class="modal-x" data-action="modal-close" aria-label="关闭">${ICONS.close}</button>
+    return `${isOnboarding ? "" : `<button type="button" class="modal-x" data-action="modal-close" aria-label="关闭">${ICONS.close}</button>`}
     <div class="modal-pad">
       <h2 id="profileFormTitle" class="modal-title">${isOnboarding ? "完善一下你的交友卡" : "编辑交友卡"}</h2>
       <p class="hint">${isOnboarding
@@ -1848,7 +1848,7 @@
         <label for="f-intro">一句话介绍</label>
         <textarea id="f-intro" maxlength="200" rows="3" placeholder="你的玩法、性格、想找什么样的搭子…">${esc(user.intro || "")}</textarea>
         <label for="f-code">游戏好友码</label>
-        <input id="f-code" maxlength="14" value="${esc(user.friend_code || "")}" placeholder="" autocapitalize="characters" spellcheck="false">
+        <input id="f-code" maxlength="14" value="${esc(user.friend_code || "")}" placeholder="必填" autocapitalize="characters" spellcheck="false">
         <label>头像</label>
         <div class="avatar-edit">
           <span id="avatarPreview">${preview}</span>
@@ -1864,20 +1864,26 @@
           }).join("")}
         </div>
         <button type="submit" class="btn btn-primary btn-block btn-submit">${isOnboarding ? "保存，去广场看看" : "保存交友卡"}</button>
-        <button type="button" class="btn btn-ghost btn-block" data-action="modal-close">${isOnboarding ? "稍后再说" : "取消"}</button>
+        ${isOnboarding ? "" : `<button type="button" class="btn btn-ghost btn-block" data-action="modal-close">取消</button>`}
       </form>
     </div>`;
   }
 
+  function needsOnboarding() {
+    return !!state.me && (!state.me.profile_complete || !state.me.friend_code);
+  }
+
   function openOnboarding() {
-    if (!state.me || state.me.profile_complete) return;
+    if (!needsOnboarding()) return;
     if (modalStack.some((m) => m.kind === "onboarding" || m.kind === "edit-profile")) return;
     const entry = pushModal({
       className: "modal-form",
       labelledBy: "profileFormTitle",
-      html: profileFormHtml({ ...state.me, nickname: "" }, "onboarding"),
-      dismissible: true,
-      onClose: () => { state.onboardingDismissed = true; },
+      html: profileFormHtml(
+        { ...state.me, nickname: state.me.profile_complete ? state.me.nickname : "" },
+        "onboarding"
+      ),
+      dismissible: false,
     });
     entry.kind = "onboarding";
   }
@@ -2253,7 +2259,7 @@
       renderNav();
       renderTopActions();
       if (prevId !== (state.me && state.me.id)) ensureComposer(true);
-      if (state.me && !state.me.profile_complete && !state.onboardingDismissed && !modalStack.length) {
+      if (needsOnboarding() && !modalStack.length) {
         openOnboarding();
       }
     } catch { /* 网络抖动时保持现状，等下一次轮询 */ }
@@ -2364,7 +2370,7 @@
     },
     "modal-close": (el) => {
       const entry = modalLayerOf(el);
-      if (entry) popModal(entry);
+      if (entry && entry.dismissible) popModal(entry);
     },
     "admin-act": (el) => adminAct(el),
   };
