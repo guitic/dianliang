@@ -23,11 +23,37 @@ ROOT = Path(__file__).resolve().parent
 DB_PATH = os.environ.get("DB_PATH", str(ROOT / "dianliang.db"))
 PORT = int(os.environ.get("PORT", "8765"))
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")
+ADMIN_USERNAMES = {u.strip() for u in os.environ.get("ADMIN_USERNAMES", "wwq").split(",") if u.strip()}
 SEED_DEMO = os.environ.get("SEED_DEMO", "") == "1"
 
 TAGS = ["固玩", "监护", "崽崽", "跑图搭子", "互心互火", "弹琴", "拍照", "萌新求带", "带萌新", "献祭搭子"]
 PHONE_RE = re.compile(r"1[3-9]\d{9}")
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,20}$")
+BANNED_WORDS = ["加微信", "微信号", "加qq", "qq号", "代充", "刷钻", "刷单", "兼职赚钱",
+                "博彩", "赌博", "裸聊", "约炮", "出售账号", "卖号", "低价充值"]
+
+
+def check_content(text):
+    low = str(text).lower().replace(" ", "")
+    if PHONE_RE.search(str(text)):
+        raise ValueError("不要留手机号，只留游戏好友码就好")
+    if any(w in low for w in BANNED_WORDS):
+        raise ValueError("内容里有不合适推广信息，改一下再发")
+
+
+def notify(conn, user_id, actor_id, kind, post_id=None):
+    if user_id and actor_id and user_id != actor_id:
+        conn.execute(
+            "INSERT INTO notifications(user_id,actor_id,kind,post_id,created_at) VALUES(?,?,?,?,?)",
+            (user_id, actor_id, kind, post_id, int(time.time())))
+
+
+def valid_image(data_url, max_len=700_000):
+    if not data_url:
+        return ""
+    if len(data_url) > max_len or not re.match(r"data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$", data_url):
+        raise ValueError("图片太大了或格式不对，换一张试试")
+    return data_url
 
 
 # ---------- 自绘图形验证码（注册用，零依赖 PNG） ----------
@@ -220,6 +246,21 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_follows_followee ON follows(followee_id);
         CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages(sender_id, receiver_id);
         CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages(receiver_id, read_at);
+        CREATE TABLE IF NOT EXISTS notifications(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            actor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL,
+            post_id INTEGER,
+            created_at INTEGER NOT NULL,
+            read_at INTEGER
+        );
+        CREATE INDEX IF NOT EXISTS idx_notif_user ON notifications(user_id, read_at);
+        CREATE TABLE IF NOT EXISTS stats_daily(
+            day TEXT PRIMARY KEY,
+            views INTEGER NOT NULL DEFAULT 0,
+            registers INTEGER NOT NULL DEFAULT 0
+        );
         CREATE TABLE IF NOT EXISTS reports(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             reporter_id INTEGER,
@@ -232,9 +273,15 @@ def init_db():
     )
     conn.commit()
     cols = [r[1] for r in conn.execute("PRAGMA table_info(users)")]
-    if "profile_complete" not in cols:
-        conn.execute("ALTER TABLE users ADD COLUMN profile_complete INTEGER NOT NULL DEFAULT 1")
-        conn.commit()
+    for col, ddl in [("profile_complete", "INTEGER NOT NULL DEFAULT 1"),
+                     ("banned", "INTEGER NOT NULL DEFAULT 0"),
+                     ("avatar_image", "TEXT NOT NULL DEFAULT ''")]:
+        if col not in cols:
+            conn.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
+    pcols = [r[1] for r in conn.execute("PRAGMA table_info(posts)")]
+    if "image" not in pcols:
+        conn.execute("ALTER TABLE posts ADD COLUMN image TEXT NOT NULL DEFAULT ''")
+    conn.commit()
 
     if SEED_DEMO and conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"] == 0:
         seed_demo(conn)
@@ -318,12 +365,12 @@ def clean_profile(data):
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         color = "#2e6f73"
     for text in (nickname, intro, online_time, friend_code):
-        if PHONE_RE.search(text):
-            raise ValueError("公开资料里不要留手机号，只留游戏好友码就好")
+        check_content(text)
+    avatar_image = valid_image(str(data.get("avatar_image", "")), 300_000)
     return {
         "nickname": nickname, "wings": wings,
         "online_time": online_time, "tags": tags, "intro": intro,
-        "friend_code": friend_code, "avatar_color": color,
+        "friend_code": friend_code, "avatar_color": color, "avatar_image": avatar_image,
     }
 
 
@@ -357,6 +404,7 @@ def public_users(conn, rows, viewer_id=None):
         "is_blocked": r["id"] in blocked_set,
         "is_me": viewer_id == r["id"],
         "profile_complete": bool(r["profile_complete"]),
+        "avatar_image": r["avatar_image"],
     } for r in rows]
 
 
@@ -385,7 +433,7 @@ def posts_dict(conn, rows, viewer_id=None):
             f"SELECT post_id FROM likes WHERE user_id=? AND post_id IN ({pmarks})",
             [viewer_id] + post_ids)}
     return [{
-        "id": r["id"], "content": r["content"], "created_at": r["created_at"],
+        "id": r["id"], "content": r["content"], "image": r["image"], "created_at": r["created_at"],
         "author": authors[r["user_id"]],
         "likes": likes.get(r["id"], 0), "liked": r["id"] in liked_set,
         "comments": comments.get(r["id"], 0),
@@ -400,6 +448,15 @@ def post_dict(conn, row, viewer_id=None):
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+    def real_ip(self):
+        cf = self.headers.get("CF-Connecting-IP", "")
+        if cf:
+            return cf.strip()
+        xff = self.headers.get("X-Forwarded-For", "")
+        if xff:
+            return xff.split(",")[0].strip()
+        return self.headers.get("X-Real-IP") or self.client_address[0]
 
     # ---------- 工具 ----------
     def send_json(self, obj, status=200, extra_headers=None):
@@ -428,7 +485,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def read_json(self):
         length = int(self.headers.get("Content-Length", 0))
-        if length > 64_000:
+        if length > 900_000:
             raise ValueError("内容太长了")
         raw = self.rfile.read(length) if length else b"{}"
         return json.loads(raw.decode() or "{}")
@@ -466,6 +523,13 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path, qs = parsed.path, parse_qs(parsed.query)
         if path in ("/", "/index.html"):
+            try:
+                c = db()
+                c.execute("INSERT INTO stats_daily(day,views) VALUES(date('now','+8 hours'),1) "
+                          "ON CONFLICT(day) DO UPDATE SET views=views+1")
+                c.commit(); c.close()
+            except Exception:
+                pass
             data = (ROOT / "index.html").read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -482,7 +546,7 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
 
     def route_get(self, conn, path, qs):
-        ip = self.client_address[0]
+        ip = self.real_ip()
         me = self.current_user(conn)
         my_id = me["id"] if me else None
 
@@ -496,7 +560,11 @@ class Handler(BaseHTTPRequestHandler):
             unread = conn.execute(
                 "SELECT COUNT(*) c FROM messages WHERE receiver_id=? AND read_at IS NULL", (my_id,)
             ).fetchone()["c"]
-            return self.send_json({"user": public_user(conn, me, my_id), "unread": unread})
+            notif = conn.execute(
+                "SELECT COUNT(*) c FROM notifications WHERE user_id=? AND read_at IS NULL",
+                (my_id,)).fetchone()["c"]
+            return self.send_json({"user": public_user(conn, me, my_id), "unread": unread,
+                                   "notif_unread": notif})
 
         if path == "/api/stats":
             return self.send_cached("stats", lambda: {
@@ -507,10 +575,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/cards":
             tag = qs.get("tag", [""])[0]
             q = qs.get("q", [""])[0].strip()
+            offset = max(0, int(qs.get("offset", ["0"])[0] or 0)) if qs.get("offset", ["0"])[0].isdigit() else 0
 
             def compute_cards():
                 rows = conn.execute(
-                    "SELECT * FROM users WHERE profile_complete=1 AND friend_code!='' AND tags!='[]' ORDER BY last_seen DESC, id DESC LIMIT 200").fetchall()
+                    "SELECT * FROM users WHERE profile_complete=1 AND banned=0 AND friend_code!='' AND tags!='[]' ORDER BY last_seen DESC, id DESC LIMIT 500").fetchall()
                 picked = []
                 for row in rows:
                     if tag and tag not in json.loads(row["tags"]):
@@ -522,13 +591,13 @@ class Handler(BaseHTTPRequestHandler):
                             (my_id, row["id"])).fetchone():
                         continue
                     picked.append(row)
-                    if len(picked) >= 60:
-                        break
-                return {"cards": public_users(conn, picked, my_id)}
+                page = picked[offset:offset + 60]
+                return {"cards": public_users(conn, page, my_id),
+                        "has_more": len(picked) > offset + 60}
 
             if my_id:
                 return self.send_json(compute_cards())
-            return self.send_cached(f"cards:{tag}:{q}", compute_cards)
+            return self.send_cached(f"cards:{tag}:{q}:{offset}", compute_cards)
 
         m = re.fullmatch(r"/api/users/(\d+)", path)
         if m:
@@ -546,7 +615,7 @@ class Handler(BaseHTTPRequestHandler):
             if not me:
                 return self.send_json({"error": "登录后才能随机遇见"}, 401)
             exclude = {int(x) for x in qs.get("exclude", [""])[0].split(",") if x.isdigit()}
-            rows = conn.execute("SELECT * FROM users WHERE id!=? AND profile_complete=1 AND friend_code!='' AND tags!='[]'", (my_id,)).fetchall()
+            rows = conn.execute("SELECT * FROM users WHERE id!=? AND profile_complete=1 AND banned=0 AND friend_code!='' AND tags!='[]'", (my_id,)).fetchall()
             pool = []
             for row in rows:
                 if row["id"] in exclude:
@@ -562,10 +631,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"user": public_user(conn, chosen, my_id)})
 
         if path == "/api/posts":
-            rows = conn.execute("SELECT * FROM posts ORDER BY id DESC LIMIT 50").fetchall()
-            if my_id:
-                return self.send_json({"posts": posts_dict(conn, rows, my_id)})
-            return self.send_cached("posts", lambda: {"posts": posts_dict(conn, rows, None)})
+            before = qs.get("before", [""])[0]
+            q = qs.get("q", [""])[0].strip()
+            sql = "SELECT p.* FROM posts p JOIN users u ON u.id=p.user_id WHERE u.banned=0"
+            args = []
+            if before.isdigit():
+                sql += " AND p.id<?"; args.append(int(before))
+            if q:
+                sql += " AND (p.content LIKE ? OR u.nickname LIKE ?)"
+                args += [f"%{q}%", f"%{q}%"]
+            sql += " ORDER BY p.id DESC LIMIT 51"
+            rows = conn.execute(sql, args).fetchall()
+            has_more = len(rows) > 50
+            rows = rows[:50]
+            if my_id or q or before:
+                return self.send_json({"posts": posts_dict(conn, rows, my_id), "has_more": has_more})
+            return self.send_cached("posts", lambda: {"posts": posts_dict(conn, rows, None),
+                                                      "has_more": has_more})
 
         m = re.fullmatch(r"/api/posts/(\d+)/comments", path)
         if m:
@@ -577,6 +659,25 @@ class Handler(BaseHTTPRequestHandler):
                 out.append({"id": r["id"], "content": r["content"], "created_at": r["created_at"],
                             "author": public_user(conn, author, my_id)})
             return self.send_json({"comments": out})
+
+        if path == "/api/notifications":
+            if not me:
+                return self.send_json({"error": "先登录"}, 401)
+            rows = conn.execute(
+                "SELECT * FROM notifications WHERE user_id=? ORDER BY id DESC LIMIT 50",
+                (my_id,)).fetchall()
+            out = []
+            for r in rows:
+                actor = conn.execute("SELECT * FROM users WHERE id=?", (r["actor_id"],)).fetchone()
+                if not actor:
+                    continue
+                out.append({"id": r["id"], "kind": r["kind"], "post_id": r["post_id"],
+                            "created_at": r["created_at"], "read": bool(r["read_at"]),
+                            "actor": public_user(conn, actor, my_id)})
+            conn.execute("UPDATE notifications SET read_at=? WHERE user_id=? AND read_at IS NULL",
+                         (int(time.time()), my_id))
+            conn.commit()
+            return self.send_json({"notifications": out})
 
         if path == "/api/conversations":
             if not me:
@@ -632,7 +733,7 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
 
     def route_post(self, conn, path, data):
-        ip = self.client_address[0]
+        ip = self.real_ip()
 
         if path == "/api/register":
             if not rate_ok(f"reg:{ip}", 5, 3600):
@@ -650,6 +751,8 @@ class Handler(BaseHTTPRequestHandler):
             profile = {"nickname": username[:20], "wings": 0, "online_time": "",
                        "tags": [], "intro": "", "friend_code": "", "avatar_color": "#2e6f73"}
             uid = make_user(conn, username, password, profile, profile_complete=0)
+            conn.execute("INSERT INTO stats_daily(day,registers) VALUES(date('now','+8 hours'),1) "
+                         "ON CONFLICT(day) DO UPDATE SET registers=registers+1")
             conn.commit()
             headers = self.start_session(conn, uid)
             row = conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
@@ -661,6 +764,8 @@ class Handler(BaseHTTPRequestHandler):
             username = str(data.get("username", "")).strip().lower()
             password = str(data.get("password", ""))
             row = conn.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+            if row and row["banned"]:
+                raise ValueError("这个账号已被封禁")
             if not row or not hmac.compare_digest(
                     hash_password(password, row["salt"]), row["password_hash"]):
                 raise ValueError("用户名或密码不对")
@@ -677,6 +782,44 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"ok": True},
                                   extra_headers={"Set-Cookie": "session=; Path=/; Max-Age=0"})
 
+        if path.startswith("/api/admin/"):
+            me_admin = self.current_user(conn)
+            is_admin_user = me_admin and me_admin["username"] in ADMIN_USERNAMES
+            if not is_admin_user and (not ADMIN_TOKEN or self.headers.get("X-Admin-Token") != ADMIN_TOKEN):
+                return self.send_json({"error": "管理员口令不对"}, 403)
+            if path == "/api/admin/overview":
+                reports = [dict(r) for r in conn.execute(
+                    "SELECT * FROM reports ORDER BY id DESC LIMIT 50")]
+                users = [dict(r) for r in conn.execute(
+                    "SELECT id,username,nickname,wings,banned,profile_complete,created_at "
+                    "FROM users ORDER BY id DESC LIMIT 50")]
+                posts = [dict(r) for r in conn.execute(
+                    "SELECT p.id,p.content,p.created_at,u.nickname FROM posts p "
+                    "JOIN users u ON u.id=p.user_id ORDER BY p.id DESC LIMIT 30")]
+                daily = [dict(r) for r in conn.execute(
+                    "SELECT * FROM stats_daily ORDER BY day DESC LIMIT 7")]
+                totals = {
+                    "users": conn.execute("SELECT COUNT(*) c FROM users").fetchone()["c"],
+                    "posts": conn.execute("SELECT COUNT(*) c FROM posts").fetchone()["c"],
+                    "reports": conn.execute("SELECT COUNT(*) c FROM reports").fetchone()["c"],
+                }
+                return self.send_json({"reports": reports, "users": users, "posts": posts,
+                                       "daily": daily, "totals": totals})
+            if path == "/api/admin/delete-post":
+                conn.execute("DELETE FROM posts WHERE id=?", (int(data.get("post_id", 0)),))
+            elif path == "/api/admin/ban-user":
+                uid = int(data.get("user_id", 0))
+                conn.execute("UPDATE users SET banned=1 WHERE id=?", (uid,))
+                conn.execute("DELETE FROM sessions WHERE user_id=?", (uid,))
+            elif path == "/api/admin/unban-user":
+                conn.execute("UPDATE users SET banned=0 WHERE id=?", (int(data.get("user_id", 0)),))
+            elif path == "/api/admin/dismiss-report":
+                conn.execute("DELETE FROM reports WHERE id=?", (int(data.get("report_id", 0)),))
+            else:
+                return self.send_json({"error": "找不到这个地址"}, 404)
+            conn.commit()
+            return self.send_json({"ok": True})
+
         me = self.require_user(conn)
         if not me:
             return
@@ -686,10 +829,10 @@ class Handler(BaseHTTPRequestHandler):
             profile = clean_profile(data)
             conn.execute(
                 """UPDATE users SET nickname=?,wings=?,online_time=?,tags=?,
-                   intro=?,friend_code=?,avatar_color=?,profile_complete=1 WHERE id=?""",
+                   intro=?,friend_code=?,avatar_color=?,avatar_image=?,profile_complete=1 WHERE id=?""",
                 (profile["nickname"], profile["wings"], profile["online_time"],
                  json.dumps(profile["tags"], ensure_ascii=False), profile["intro"],
-                 profile["friend_code"], profile["avatar_color"], my_id))
+                 profile["friend_code"], profile["avatar_color"], profile["avatar_image"], my_id))
             conn.commit()
             row = conn.execute("SELECT * FROM users WHERE id=?", (my_id,)).fetchone()
             return self.send_json({"user": public_user(conn, row, my_id)})
@@ -732,6 +875,7 @@ class Handler(BaseHTTPRequestHandler):
                 conn.execute("DELETE FROM follows WHERE follower_id=? AND followee_id=?", (my_id, target))
             else:
                 conn.execute("INSERT OR IGNORE INTO follows VALUES(?,?)", (my_id, target))
+                notify(conn, target, my_id, "follow")
             conn.commit()
             return self.send_json({"following": not exists})
 
@@ -754,12 +898,12 @@ class Handler(BaseHTTPRequestHandler):
             if not rate_ok(f"post:{my_id}", 10, 3600):
                 return self.send_json({"error": "发太快了，歇一会儿"}, 429)
             content = str(data.get("content", "")).strip()[:500]
-            if not content:
+            image = valid_image(str(data.get("image", "")))
+            if not content and not image:
                 raise ValueError("写点什么再发")
-            if PHONE_RE.search(content):
-                raise ValueError("动态里不要留手机号，只留游戏好友码就好")
-            cur = conn.execute("INSERT INTO posts(user_id,content,created_at) VALUES(?,?,?)",
-                               (my_id, content, int(time.time())))
+            check_content(content)
+            cur = conn.execute("INSERT INTO posts(user_id,content,image,created_at) VALUES(?,?,?,?)",
+                               (my_id, content, image, int(time.time())))
             conn.commit()
             row = conn.execute("SELECT * FROM posts WHERE id=?", (cur.lastrowid,)).fetchone()
             return self.send_json({"post": post_dict(conn, row, my_id)})
@@ -773,6 +917,9 @@ class Handler(BaseHTTPRequestHandler):
                 conn.execute("DELETE FROM likes WHERE post_id=? AND user_id=?", (pid, my_id))
             else:
                 conn.execute("INSERT OR IGNORE INTO likes VALUES(?,?)", (pid, my_id))
+                prow = conn.execute("SELECT user_id FROM posts WHERE id=?", (pid,)).fetchone()
+                if prow:
+                    notify(conn, prow["user_id"], my_id, "like", pid)
             conn.commit()
             count = conn.execute("SELECT COUNT(*) c FROM likes WHERE post_id=?", (pid,)).fetchone()["c"]
             return self.send_json({"liked": not exists, "likes": count})
@@ -784,10 +931,12 @@ class Handler(BaseHTTPRequestHandler):
             content = str(data.get("content", "")).strip()[:300]
             if not content:
                 raise ValueError("写点什么再发")
-            if PHONE_RE.search(content):
-                raise ValueError("评论里不要留手机号")
+            check_content(content)
             conn.execute("INSERT INTO comments(post_id,user_id,content,created_at) VALUES(?,?,?,?)",
                          (int(m.group(1)), my_id, content, int(time.time())))
+            prow = conn.execute("SELECT user_id FROM posts WHERE id=?", (int(m.group(1)),)).fetchone()
+            if prow:
+                notify(conn, prow["user_id"], my_id, "comment", int(m.group(1)))
             conn.commit()
             return self.send_json({"ok": True})
 
@@ -807,6 +956,9 @@ class Handler(BaseHTTPRequestHandler):
             content = str(data.get("content", "")).strip()[:500]
             if not content:
                 raise ValueError("写点什么再发")
+            low = content.lower().replace(" ", "")
+            if any(w in low for w in BANNED_WORDS):
+                raise ValueError("内容里有不合适推广信息，改一下再发")
             conn.execute(
                 "INSERT INTO messages(sender_id,receiver_id,content,created_at) VALUES(?,?,?,?)",
                 (my_id, target, content, int(time.time())))

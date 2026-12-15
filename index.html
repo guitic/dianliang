@@ -210,6 +210,14 @@ main{max-width:1120px;margin:0 auto;padding:8px 18px 90px}
 .modal{background:var(--paper);width:100%;max-width:560px;max-height:92vh;overflow:auto;
   border-radius:22px 22px 0 0;padding:26px 22px 30px;overscroll-behavior:contain}
 @media(min-width:640px){.modal-mask{align-items:center;padding:20px}.modal{border-radius:22px}}
+.avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.post-img{width:100%;border-radius:14px;margin:10px 0 4px;display:block}
+.notif-item{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;
+  padding:14px 16px;margin-bottom:10px;cursor:pointer}
+.notif-item.unread{outline:2px solid var(--amber)}
+.load-more{display:block;margin:22px auto}
+.admin-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--card);
+  border-radius:12px;padding:10px 14px;margin-bottom:8px;font-size:14px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(16px);z-index:80;
   background:var(--ink);color:var(--on-dark);padding:11px 22px;border-radius:999px;font-size:14.5px;opacity:0;
   pointer-events:none;transition:opacity .25s,transform .25s;max-width:90vw;text-align:center}
@@ -314,6 +322,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
     <div class="section-head"><h2>搭子广场</h2><span>每张卡都是一位旅人，复制好友码就能去游戏里加</span></div>
     <div class="filters" id="tagFilters"></div>
     <div class="grid" id="cardGrid"><div class="loading">正在点亮蜡烛…</div></div>
+    <div id="cardMore"></div>
   </section>
 
   <!-- 随机遇见 -->
@@ -337,7 +346,10 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
     <div class="feed">
       <div class="section-head"><h2>社区动态</h2><span>跑图组队、风景、日常，都可以发在这里</span></div>
       <div id="composer"></div>
+      <input class="search" id="postSearch" placeholder="搜动态或昵称" style="width:100%;margin-bottom:14px"
+        oninput="postQ=this.value;clearTimeout(this._h);this._h=setTimeout(loadPosts,350)">
       <div id="postList"><div class="loading">正在加载动态…</div></div>
+      <div id="postMore"></div>
     </div>
   </section>
 
@@ -345,6 +357,19 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
   <section class="view" id="view-messages">
     <div class="section-head"><h2>私信</h2><span>聊好了，就去游戏里牵手吧</span></div>
     <div id="msgArea"></div>
+  </section>
+
+  <!-- 通知 -->
+  <section class="view" id="view-notifications">
+    <div class="feed">
+      <div class="section-head"><h2>通知</h2><span>点赞、评论和关注都在这里</span></div>
+      <div id="notifList"><div class="loading">正在加载…</div></div>
+    </div>
+  </section>
+
+  <!-- 管理 -->
+  <section class="view" id="view-admin">
+    <div class="feed"><div id="adminArea"></div></div>
   </section>
 
   <!-- 我的 -->
@@ -355,7 +380,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
 
 <footer>
   点亮 · 光遇玩家交友社区（非官方，与网易、thatgamecompany 无关）<br>
-  交友请只交换游戏好友码，不要留手机号和微信，保护好自己。
+  交友请只交换游戏好友码，不要留手机号和微信，保护好自己。<br><a href="#" onclick="show('admin');return false" style="color:var(--muted)">管理入口</a>
 </footer>
 
 <nav class="bottom-nav" id="bottomNav"></nav>
@@ -369,14 +394,16 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
 <script>
 const TAGS=["固玩","监护","崽崽","跑图搭子","互心互火","弹琴","拍照","萌新求带","带萌新","献祭搭子"];
 const COLORS=["#2e6f73","#d96f4e","#e8a33d","#5b5f97","#8a7ca8","#3f7d5c","#b3402e","#33586e"];
-const VIEWS=[["plaza","广场"],["match","随机遇见"],["community","社区"],["messages","私信"]];
+const VIEWS=[["plaza","广场"],["match","随机遇见"],["community","社区"],["notifications","通知"],["messages","私信"]];
 const NAV_ICONS={
   plaza:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5S13.9 16 14.5 19"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.6c2.2.2 3.6 1.6 4 4.4"/></svg>',
   match:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1.6 1.9 2.4 3.3 2.4 4.6a2.4 2.4 0 1 1-4.8 0C9.6 6.3 10.4 4.9 12 3Z"/><path d="M9 13.5h6V21H9z"/></svg>',
   community:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H9l-5 4.5Z"/></svg>',
+  notifications:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15Z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>',
   messages:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m4 7 8 6 8-6"/></svg>',
 };
-let me=null, unread=0, curView="plaza";
+let me=null, unread=0, notifUnread=0, curView="plaza";
+let cardOffset=0, postBefore=0, postQ="", postImage="", pickedAvatarImage="";
 let filterTag="", filterQ="";
 let matchedIds=[], chatWith=null, chatTimer=null;
 let pickedTags=new Set(), pickedColor=COLORS[0], authMode="login";
@@ -395,7 +422,7 @@ const post=(path,body)=>api(path,{method:"POST",body:JSON.stringify(body||{})});
 function timeAgo(ts){const d=Date.now()/1000-ts;
   if(d<60)return"刚刚"; if(d<3600)return Math.floor(d/60)+" 分钟前";
   if(d<86400)return Math.floor(d/3600)+" 小时前"; return Math.floor(d/86400)+" 天前";}
-function avatar(u,cls=""){return `<div class="avatar ${cls}" style="background:${esc(u.avatar_color)}">${esc((u.nickname||"?")[0])}</div>`;}
+function avatar(u,cls=""){return u.avatar_image?`<div class="avatar ${cls}"><img src="${u.avatar_image}" alt=""></div>`:`<div class="avatar ${cls}" style="background:${esc(u.avatar_color)}">${esc((u.nickname||"?")[0])}</div>`;}
 function metaLine(u){return `${u.wings} 翼${u.online_time?" · "+esc(u.online_time):""}`;}
 function tagHtml(u){return u.tags.length?`<div class="tags">${u.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>`:"";}
 
@@ -457,10 +484,10 @@ function needLogin(){toast("先登录一下");show("me");}
 /* ---------- 导航 ---------- */
 function renderNav(){
   const html=VIEWS.map(([v,name])=>`<button class="${curView===v?"on":""}" onclick="show('${v}')">${name}
-    ${v==="messages"&&unread?`<span class="badge">${unread}</span>`:""}</button>`).join("");
+    ${v==="messages"&&unread?`<span class="badge">${unread}</span>`:""}${v==="notifications"&&notifUnread?`<span class="badge">${notifUnread}</span>`:""}</button>`).join("");
   $("#topNav").innerHTML=html;
   $("#bottomNav").innerHTML=VIEWS.map(([v,name])=>`<button class="${curView===v?"on":""}" onclick="show('${v}')">${NAV_ICONS[v]}<span>${name}</span>
-    ${v==="messages"&&unread?`<span class="badge">${unread}</span>`:""}</button>`).join("");
+    ${v==="messages"&&unread?`<span class="badge">${unread}</span>`:""}${v==="notifications"&&notifUnread?`<span class="badge">${notifUnread}</span>`:""}</button>`).join("");
   $("#topActions").innerHTML=me
     ?`<button class="avatar-btn ${curView==="me"?"on":""}" onclick="show('me')" aria-label="我的" title="我的">${avatar(me,"sm")}</button>`
     :`<button class="btn btn-primary btn-small" onclick="show('me')">登录 / 注册</button>`;
@@ -473,6 +500,8 @@ function show(view,scroll=true){
   if(view==="plaza")loadCards();
   if(view==="community")loadPosts();
   if(view==="messages")loadConversations();
+  if(view==="notifications")loadNotifications();
+  if(view==="admin")renderAdmin();
   if(view==="me")renderMe();
   if(scroll)window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -490,14 +519,20 @@ function renderFilters(){
        oninput="filterQ=this.value;clearTimeout(this._h);this._h=setTimeout(loadCards,350)">`;
 }
 function setTag(t){filterTag=t;renderFilters();loadCards();}
-async function loadCards(){
+async function loadCards(more=false){
   renderFilters();
-  const q=new URLSearchParams({tag:filterTag,q:filterQ});
+  if(!more)cardOffset=0;
+  const q=new URLSearchParams({tag:filterTag,q:filterQ,offset:cardOffset});
   try{
-    const {cards}=await api("/api/cards?"+q);
-    $("#cardGrid").innerHTML=cards.length?cards.map(u=>cardHtml(u)).join("")
+    const {cards,has_more}=await api("/api/cards?"+q);
+    const html=cards.map(u=>cardHtml(u)).join("");
+    if(more)$("#cardGrid").insertAdjacentHTML("beforeend",html);
+    else $("#cardGrid").innerHTML=cards.length?html
       :`<div class="empty" style="grid-column:1/-1"><div class="big">这里还很安静</div>
         没有符合条件的旅人，换个标签看看，或者注册成为第一个发卡的人。</div>`;
+    cardOffset+=cards.length;
+    $("#cardMore").innerHTML=has_more
+      ?'<button class="btn btn-ghost load-more" onclick="loadCards(true)">加载更多旅人</button>':"";
   }catch(e){toast(e.message);}
 }
 
@@ -524,7 +559,10 @@ function renderComposer(){
   $("#composer").innerHTML=me?`
     <div class="composer">
       <textarea id="postInput" maxlength="500" placeholder="写点什么…" onfocus="this.closest('.composer').classList.add('open')"></textarea>
+      <div id="postImgPreview"></div>
       <div class="row"><span class="hint">不要留手机号，只留游戏好友码</span>
+      <label class="btn btn-ghost btn-small" style="cursor:pointer">加图片
+        <input type="file" accept="image/*" style="display:none" onchange="pickPostImage(this)"></label>
       <button class="btn btn-primary btn-small" onclick="sendPost()">发动态</button></div>
     </div>`
     :`<div class="safety">登录后就能发动态、评论和私信。<button class="btn btn-primary btn-small" onclick="show('me')" style="margin-left:8px">去登录</button></div>`;
@@ -536,7 +574,8 @@ function postHtml(p){
       <div class="post-time">${metaLine(p.author)} · ${timeAgo(p.created_at)}</div></div>
       ${p.is_mine?`<button class="act" style="margin-left:auto" onclick="deletePost(${p.id})">删除</button>`:""}
     </div>
-    <p class="post-body">${esc(p.content)}</p>
+    ${p.content?`<p class="post-body">${esc(p.content)}</p>`:""}
+    ${p.image?`<img class="post-img" src="${p.image}" alt="动态图片">`:""}
     <div class="post-actions">
       <button class="act ${p.liked?"liked":""}" onclick="toggleLike(${p.id},this)">♥ <span>${p.likes}</span></button>
       <button class="act" onclick="toggleComments(${p.id})">评论 ${p.comments}</button>
@@ -546,19 +585,47 @@ function postHtml(p){
     <div class="comments" id="comments-${p.id}"></div>
   </article>`;
 }
-async function loadPosts(){
+async function loadPosts(more=false){
   renderComposer();
-  if(!$("#postList").children.length)$("#postList").innerHTML='<div class="loading">正在加载动态…</div>';
+  if(!more)postBefore=0;
+  if(!more&&!$("#postList").children.length)$("#postList").innerHTML='<div class="loading">正在加载动态…</div>';
   try{
-    const {posts}=await api("/api/posts");
-    $("#postList").innerHTML=posts.length?posts.map(postHtml).join("")
-      :`<div class="empty"><div class="big">还没有动态</div>发第一条吧，今晚的云野一定很热闹。</div>`;
+    const q=new URLSearchParams({q:postQ});if(postBefore)q.set("before",postBefore);
+    const {posts,has_more}=await api("/api/posts?"+q);
+    const html=posts.map(postHtml).join("");
+    if(more)$("#postList").insertAdjacentHTML("beforeend",html);
+    else $("#postList").innerHTML=posts.length?html
+      :`<div class="empty"><div class="big">${postQ?"没搜到":"还没有动态"}</div>${postQ?"换个词试试。":"发第一条吧，今晚的云野一定很热闹。"}</div>`;
+    if(posts.length)postBefore=posts[posts.length-1].id;
+    $("#postMore").innerHTML=has_more
+      ?'<button class="btn btn-ghost load-more" onclick="loadPosts(true)">加载更早的动态</button>':"";
   }catch(e){toast(e.message);}
+}
+function resizeImage(file,max,cb){
+  const img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{
+    const scale=Math.min(1,max/Math.max(img.width,img.height));
+    const c=document.createElement("canvas");
+    c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+    URL.revokeObjectURL(url);cb(c.toDataURL("image/jpeg",0.82));
+  };
+  img.onerror=()=>toast("图片读不了，换一张试试");
+  img.src=url;
+}
+function pickPostImage(input){
+  if(!input.files[0])return;
+  resizeImage(input.files[0],900,data=>{
+    postImage=data;
+    $("#postImgPreview").innerHTML=`<img class="post-img" src="${data}" alt="预览">
+      <button class="act" onclick="postImage='';document.querySelector('#postImgPreview').innerHTML=''">移除图片</button>`;
+    input.closest(".composer").classList.add("open");
+  });
 }
 async function sendPost(){
   const content=$("#postInput").value.trim();
-  if(!content)return toast("写点什么再发");
-  try{await post("/api/posts",{content});toast("动态已发布");loadPosts();loadStats();}
+  if(!content&&!postImage)return toast("写点什么再发");
+  try{await post("/api/posts",{content,image:postImage});postImage="";toast("动态已发布");loadPosts();loadStats();}
   catch(e){toast(e.message);}
 }
 async function deletePost(id){
@@ -595,6 +662,73 @@ async function sendComment(id){
   try{await post(`/api/posts/${id}/comments`,{content});
     const box=$("#comments-"+id);box.classList.remove("on");toggleComments(id);
   }catch(e){toast(e.message);}
+}
+
+/* ---------- 通知 ---------- */
+async function loadNotifications(){
+  if(!me){$("#notifList").innerHTML='<div class="empty"><div class="big">登录后看通知</div></div>';return;}
+  try{
+    const {notifications}=await api("/api/notifications");
+    notifUnread=0;renderNav();
+    const words={like:"赞了你的动态",comment:"评论了你的动态",follow:"关注了你"};
+    $("#notifList").innerHTML=notifications.length?notifications.map(n=>`
+      <div class="notif-item ${n.read?"":"unread"}" onclick="openProfile(${n.actor.id})">
+        ${avatar(n.actor,"sm")}
+        <div><b>${esc(n.actor.nickname)}</b> ${words[n.kind]||"和你互动了"}
+        <div class="hint">${timeAgo(n.created_at)}</div></div>
+      </div>`).join("")
+      :'<div class="empty"><div class="big">还没有通知</div>有人点赞、评论或关注你时会出现在这里。</div>';
+  }catch(e){toast(e.message);}
+}
+
+/* ---------- 管理 ---------- */
+function adminToken(){return sessionStorage.getItem("adminToken")||"";}
+async function adminApi(path,body){
+  const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",
+    "X-Admin-Token":adminToken()},body:JSON.stringify(body||{})});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(data.error||"出错了");
+  return data;
+}
+function renderAdmin(){
+  $("#adminArea").innerHTML=`
+    <div class="section-head"><h2>管理后台</h2></div>
+    <div class="panel">
+      <label>管理员口令（站长账号登录后可不填）</label>
+      <input id="adminTokenInput" type="password" value="${esc(adminToken())}" placeholder="服务器上的 admin token">
+      <button class="btn btn-primary" style="margin-top:14px" onclick="saveAdminToken()">进入后台</button>
+    </div>
+    <div id="adminBody" style="margin-top:18px"></div>`;
+  if(adminToken()||me)loadAdmin();
+}
+function saveAdminToken(){
+  sessionStorage.setItem("adminToken",$("#adminTokenInput").value.trim());loadAdmin();
+}
+async function loadAdmin(){
+  try{
+    const d=await adminApi("/api/admin/overview");
+    $("#adminBody").innerHTML=`
+      <p class="hint">共 ${d.totals.users} 用户 · ${d.totals.posts} 动态 · ${d.totals.reports} 条举报</p>
+      <p class="hint">近 7 天：${d.daily.map(x=>`${x.day} 访问${x.views}/注册${x.registers}`).join(" · ")||"暂无数据"}</p>
+      <h3>举报（${d.reports.length}）</h3>
+      ${d.reports.map(r=>`<div class="admin-row">#${r.id} ${esc(r.target_type)} ${r.target_id}
+        ${esc(r.reason)} <span class="hint">${timeAgo(r.created_at)}</span>
+        <button class="act" onclick="adminAct('/api/admin/dismiss-report',{report_id:${r.id}})">忽略</button></div>`).join("")||'<p class="hint">没有举报</p>'}
+      <h3>最近动态</h3>
+      ${d.posts.map(p=>`<div class="admin-row"><b>${esc(p.nickname)}</b> ${esc(p.content.slice(0,60))}
+        <button class="act" style="color:#b3402e" onclick="if(confirm('删掉这条动态？'))adminAct('/api/admin/delete-post',{post_id:${p.id}})">删帖</button></div>`).join("")}
+      <h3>最近用户</h3>
+      ${d.users.map(u=>`<div class="admin-row"><b>${esc(u.nickname)}</b> @${esc(u.username)}
+        ${u.banned?'<span style="color:#b3402e">已封禁</span>':""}
+        ${u.banned
+          ?`<button class="act" onclick="adminAct('/api/admin/unban-user',{user_id:${u.id}})">解封</button>`
+          :`<button class="act" style="color:#b3402e" onclick="if(confirm('封禁这个账号？'))adminAct('/api/admin/ban-user',{user_id:${u.id}})">封号</button>`}
+        </div>`).join("")}`;
+  }catch(e){$("#adminBody").innerHTML=`<p class="hint">${esc(e.message)}</p>`;}
+}
+async function adminAct(path,body){
+  try{await adminApi(path,body);toast("已处理");loadAdmin();}
+  catch(e){toast(e.message);}
 }
 
 /* ---------- 私信 ---------- */
@@ -697,6 +831,7 @@ async function toggleBlock(id,btn){
 /* ---------- 我的 / 登录注册 ---------- */
 function profileFields(u={}){
   pickedTags=new Set(u.tags||[]);pickedColor=u.avatar_color||COLORS[0];
+  pickedAvatarImage=u.avatar_image||"";
   return `
     <label>游戏昵称</label><input id="f-nickname" maxlength="20" value="${esc(u.nickname||"")}" placeholder="比如：云野的风">
     <label>几翼（0-15）</label><input id="f-wings" type="number" min="0" max="15" value="${u.wings??0}">
@@ -708,6 +843,13 @@ function profileFields(u={}){
     <textarea id="f-intro" maxlength="200" placeholder="你的玩法、性格、想找什么样的搭子…">${esc(u.intro||"")}</textarea>
     <label>游戏好友码（别人复制后去游戏里加你）</label>
     <input id="f-code" maxlength="64" value="${esc(u.friend_code||"")}" placeholder="粘贴你的光遇好友码或链接">
+    <label>头像图片（不传就用颜色+首字）</label>
+    <div style="display:flex;gap:10px;align-items:center">
+      <span id="avatarPreview">${u.avatar_image?`<div class="avatar"><img src="${u.avatar_image}" alt=""></div>`:""}</span>
+      <label class="btn btn-ghost btn-small" style="cursor:pointer">上传头像
+        <input type="file" accept="image/*" style="display:none" onchange="pickAvatar(this)"></label>
+      ${u.avatar_image?'<button type="button" class="act" onclick="removeAvatar()">移除</button>':""}
+    </div>
     <label>头像颜色</label>
     <div class="color-pick">${COLORS.map(c=>
       `<button type="button" class="color-dot ${pickedColor===c?"on":""}" style="background:${c}"
@@ -723,11 +865,19 @@ function pickColor(c,btn){
   document.querySelectorAll(".color-dot").forEach(d=>d.classList.remove("on"));
   btn.classList.add("on");
 }
+function removeAvatar(){pickedAvatarImage="";document.querySelector('#avatarPreview').innerHTML="";}
+function pickAvatar(input){
+  if(!input.files[0])return;
+  resizeImage(input.files[0],256,data=>{
+    pickedAvatarImage=data;
+    $("#avatarPreview").innerHTML=`<div class="avatar"><img src="${data}" alt=""></div>`;
+  });
+}
 function collectProfile(){
   return {nickname:$("#f-nickname").value,
     wings:$("#f-wings").value,online_time:$("#f-online").value,
     tags:[...pickedTags],intro:$("#f-intro").value,
-    friend_code:$("#f-code").value,avatar_color:pickedColor};
+    friend_code:$("#f-code").value,avatar_color:pickedColor,avatar_image:pickedAvatarImage};
 }
 function renderMe(){
   const area=$("#meArea");
@@ -876,7 +1026,7 @@ async function logout(){
 
 /* ---------- 启动 ---------- */
 async function refreshMe(){
-  try{const r=await api("/api/me");me=r.user;unread=r.unread||0;renderNav();
+  try{const r=await api("/api/me");me=r.user;unread=r.unread||0;notifUnread=r.notif_unread||0;renderNav();
     if(me&&!me.profile_complete)showProfileModal();}
   catch{/* ignore */}
 }
