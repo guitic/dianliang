@@ -446,7 +446,7 @@ function renderNav(){
 function show(view,scroll=true){
   curView=view;
   document.querySelectorAll(".view").forEach(el=>el.classList.toggle("on",el.id==="view-"+view));
-  document.querySelector(".hero").style.display=(view==="plaza"&&!me)?"":"none";
+  document.querySelector(".hero").style.display=(view==="plaza")?"":"none";
   renderNav();
   if(view==="plaza")loadCards();
   if(view==="community")loadPosts();
