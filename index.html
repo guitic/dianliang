@@ -261,7 +261,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
       <p>光遇玩家的交友社区：广场上找固玩和搭子，社区里发动态，点亮蜡烛随机遇见一个旅人。三种玩法，一个网站。</p>
       <div class="hero-cta">
         <button class="btn btn-amber" onclick="show('match')">点亮蜡烛，随机遇见</button>
-        <button class="btn btn-ghost" onclick="show('plaza')">去广场找搭子</button>
+        <button class="btn btn-ghost" onclick="scrollToPlaza()">去广场找搭子</button>
       </div>
       <div class="hero-stats">
         <span><b id="statUsers">0</b> 位旅人</span>
@@ -297,7 +297,7 @@ footer{border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;text
 
 <main>
   <!-- 广场 -->
-  <section class="view" id="view-plaza">
+  <section class="view" id="view-plaza" style="scroll-margin-top:76px">
     <div class="section-head"><h2>搭子广场</h2><span>每张卡都是一位旅人，复制好友码就能去游戏里加</span></div>
     <div class="filters" id="tagFilters"></div>
     <div class="grid" id="cardGrid"></div>
@@ -462,6 +462,10 @@ function show(view,scroll=true){
   if(view==="messages")loadConversations();
   if(view==="me")renderMe();
   if(scroll)window.scrollTo({top:0,behavior:"smooth"});
+}
+function scrollToPlaza(){
+  show("plaza",false);
+  document.querySelector("#view-plaza").scrollIntoView({behavior:"smooth"});
 }
 
 /* ---------- 广场 ---------- */
