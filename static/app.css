@@ -11,54 +11,54 @@
 :root {
   color-scheme: light;
   /* 表面与墨色 */
-  --paper: #f6f1e7;
-  --paper-deep: #efe7d8;
-  --sky: #dfeef2;
-  --sky-deep: #b9d6de;
-  --ink: #22333b;
-  --ink-soft: #33474f;
-  --muted: #50636a;
-  --placeholder: #5f7178;
-  --card: #fffdf7;
-  --unread-bg: #fffaf0;
-  --line: #e3dac8;
-  --line-strong: #cfc2a9;
+  --paper: #f7f5f0;
+  --paper-deep: #efece4;
+  --sky: #e9efec;
+  --sky-deep: #cfddd8;
+  --ink: #2b3336;
+  --ink-soft: #3d474b;
+  --muted: #6b767a;
+  --placeholder: #828c90;
+  --card: #ffffff;
+  --unread-bg: #f4f6f4;
+  --line: #e6e1d8;
+  --line-strong: #d4cec0;
   /* 品牌色 */
-  --teal: #2e6f73;
-  --teal-dark: #215457;
-  --teal-ink: #215457;
-  --amber: #e8a33d;
-  --amber-soft: #f7e3bd;
-  --amber-ink: #7a5410;
-  --amber-deep: #4a3205;
-  --coral: #c2552f;
-  --coral-ink: #b84d2b;
+  --teal: #5b9497;
+  --teal-dark: #4a7f82;
+  --teal-ink: #3f6e71;
+  --amber: #5b9497;
+  --amber-soft: #e8efec;
+  --amber-ink: #3f6e71;
+  --amber-deep: #fdfaf2;
+  --coral: #c06a4e;
+  --coral-ink: #a85a40;
   --danger: #b3402e;
   --danger-soft: #f9e4de;
   --on-dark: #fdfaf2;
-  --focus: #7a5410;
+  --focus: #4a7f82;
   --nav-on-bg: var(--amber-soft);
   --nav-on-ink: var(--teal-dark);
   /* 组件表面 */
-  --topbar-bg: rgba(246, 241, 231, .9);
-  --bottom-bg: rgba(255, 253, 247, .94);
+  --topbar-bg: rgba(247, 245, 240, .9);
+  --bottom-bg: rgba(255, 255, 255, .94);
   --scrim: rgba(34, 51, 59, .5);
-  --glow-soft: rgba(232, 163, 61, .14);
-  --glow: rgba(232, 163, 61, .42);
-  --candle-hi: #fff6df;
-  --candle-lo: #efd096;
+  --glow-soft: rgba(91, 148, 151, .1);
+  --glow: rgba(91, 148, 151, .3);
+  --candle-hi: #f4f6f4;
+  --candle-lo: #dde7e3;
   --bubble-time: #e6f1ef;
   --shadow: 0 1px 2px rgba(34, 51, 59, .06), 0 8px 24px rgba(34, 51, 59, .07);
   --shadow-lg: 0 2px 4px rgba(34, 51, 59, .07), 0 18px 44px rgba(34, 51, 59, .14);
   /* 首屏插画 */
-  --scene-sun: #f7e3bd;
+  --scene-sun: #eef0ea;
   --scene-cloud: #ffffff;
-  --scene-far: #b9d6de;
-  --scene-near: #2e6f73;
-  --scene-fig: #22333b;
-  --scene-skin: #f2e4c8;
-  --scene-candle: #fffdf7;
-  --scene-star: #e8a33d;
+  --scene-far: #cfddd8;
+  --scene-near: #5b9497;
+  --scene-fig: #2b3336;
+  --scene-skin: #e9e2d4;
+  --scene-candle: #ffffff;
+  --scene-star: #b9c4c0;
   --scene-star-op: 0;
   /* 字体与缓动 */
   --font-body: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
@@ -69,51 +69,51 @@
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #111a20;
-  --paper-deep: #0d151a;
-  --sky: #14242c;
-  --sky-deep: #1d3942;
-  --ink: #f1ede2;
-  --ink-soft: #d3d8d2;
-  --muted: #9fb0b4;
-  --placeholder: #8698a0;
-  --card: #1a262d;
-  --unread-bg: #24251d;
-  --line: #2c3b43;
-  --line-strong: #3d5059;
-  --teal: #2f7c80;
-  --teal-dark: #256266;
-  --teal-ink: #8fd0d2;
-  --amber: #f0b054;
-  --amber-soft: #33291a;
-  --amber-ink: #f3c57a;
-  --amber-deep: #2a1c05;
-  --coral: #e07a55;
-  --coral-ink: #f29a7a;
+  --paper: #14181a;
+  --paper-deep: #101315;
+  --sky: #1a2023;
+  --sky-deep: #27333a;
+  --ink: #eceae4;
+  --ink-soft: #cfd3d0;
+  --muted: #9aa3a6;
+  --placeholder: #7d878b;
+  --card: #1d2225;
+  --unread-bg: #21282a;
+  --line: #2c3337;
+  --line-strong: #3d464b;
+  --teal: #5b9497;
+  --teal-dark: #4a7f82;
+  --teal-ink: #a8c8c6;
+  --amber: #5b9497;
+  --amber-soft: #24302f;
+  --amber-ink: #a8c8c6;
+  --amber-deep: #fdfaf2;
+  --coral: #cf8a6e;
+  --coral-ink: #d69a7e;
   --danger: #f08b76;
   --danger-soft: #3a211c;
   --on-dark: #fffdf7;
-  --focus: #f3c57a;
-  --nav-on-bg: rgba(240, 176, 84, .16);
-  --nav-on-ink: #f3c57a;
-  --topbar-bg: rgba(17, 26, 32, .88);
-  --bottom-bg: rgba(20, 30, 37, .94);
+  --focus: #a8c8c6;
+  --nav-on-bg: rgba(91, 148, 151, .18);
+  --nav-on-ink: #a8c8c6;
+  --topbar-bg: rgba(20, 24, 26, .88);
+  --bottom-bg: rgba(24, 29, 32, .94);
   --scrim: rgba(4, 9, 12, .64);
-  --glow-soft: rgba(240, 176, 84, .1);
-  --glow: rgba(240, 176, 84, .3);
-  --candle-hi: #6b5124;
-  --candle-lo: #2a2012;
+  --glow-soft: rgba(91, 148, 151, .1);
+  --glow: rgba(91, 148, 151, .28);
+  --candle-hi: #39464a;
+  --candle-lo: #1d2628;
   --bubble-time: #ffffff;
   --shadow: 0 1px 2px rgba(0, 0, 0, .28), 0 8px 24px rgba(0, 0, 0, .32);
   --shadow-lg: 0 2px 4px rgba(0, 0, 0, .32), 0 18px 44px rgba(0, 0, 0, .48);
-  --scene-sun: #f4ecd8;
-  --scene-cloud: #22343d;
-  --scene-far: #1f3540;
-  --scene-near: #16333a;
-  --scene-fig: #0b1318;
+  --scene-sun: #e8e6de;
+  --scene-cloud: #232b2f;
+  --scene-far: #27333a;
+  --scene-near: #1c2b2e;
+  --scene-fig: #0e1214;
   --scene-skin: #e8dcc4;
   --scene-candle: #fff8e6;
-  --scene-star: #f3c57a;
+  --scene-star: #c9d2ce;
   --scene-star-op: .85;
 }
 
@@ -249,7 +249,7 @@ html[data-theme="dark"] .btn-danger { color: #2a1210; }
   letter-spacing: .14em; color: var(--ink); background: none; border: none; padding: 4px 2px;
 }
 .logo svg { flex: none; }
-.logo .flame { fill: var(--amber); }
+.logo .flame { fill: #e8a33d; }
 .logo .candle-body { fill: var(--teal); }
 html[data-theme="dark"] .logo .candle-body { fill: var(--teal-ink); }
 .nav { display: flex; gap: 2px; margin-left: 6px; }
@@ -350,8 +350,8 @@ html[data-theme="dark"] .badge { color: #2a1208; }
 .scene .fig-body { fill: var(--scene-fig); }
 .scene .fig-skin { fill: var(--scene-skin); }
 .scene .candle-stick { fill: var(--scene-candle); }
-.scene .candle-flame { fill: var(--amber); }
-.scene .sparks { fill: var(--amber); }
+.scene .candle-flame { fill: #e8a33d; }
+.scene .sparks { fill: #d9c9a3; }
 .scene .stars { fill: var(--scene-star); opacity: var(--scene-star-op); transition: opacity .3s; }
 @keyframes flicker { 0%, 100% { transform: scale(1) rotate(-1.5deg); } 50% { transform: scale(1.08, 1.16) rotate(1.5deg); } }
 @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
@@ -526,7 +526,7 @@ html[data-theme="dark"] .candle-stage::before { opacity: .8; }
 }
 .candle-btn:active:not(:disabled) { transform: scale(.95); }
 .candle-btn:disabled { cursor: progress; }
-.candle-btn .flame { fill: var(--amber); }
+.candle-btn .flame { fill: #e8a33d; }
 .candle-btn .candle-body { fill: var(--teal); }
 html[data-theme="dark"] .candle-btn .candle-body { fill: var(--teal-ink); }
 .candle-btn.small {
