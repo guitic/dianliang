@@ -31,7 +31,7 @@ STATIC_TYPES = {
 DB_PATH = os.environ.get("DB_PATH", str(ROOT / "dianliang.db"))
 PORT = int(os.environ.get("PORT", "8765"))
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")
-ADMIN_USERNAMES = {u.strip() for u in os.environ.get("ADMIN_USERNAMES", "wwq").split(",") if u.strip()}
+ADMIN_USERNAMES = {u.strip() for u in os.environ.get("ADMIN_USERNAMES", "").split(",") if u.strip()}
 SEED_DEMO = os.environ.get("SEED_DEMO", "") == "1"
 
 TAGS = ["固玩", "监护", "崽崽", "跑图搭子", "互心互火", "弹琴", "拍照", "萌新求带", "带萌新", "献祭搭子"]
@@ -832,6 +832,8 @@ class Handler(BaseHTTPRequestHandler):
             password = str(data.get("password", ""))
             if not USERNAME_RE.match(username):
                 raise ValueError("用户名要 3-20 位字母、数字或下划线")
+            if username.lower() in {"wwq", "admin", "administrator", "root", "system", "dianliang"}:
+                raise ValueError("这个用户名不能用，换一个")
             if len(password) < 6:
                 raise ValueError("密码至少 6 位")
             if conn.execute("SELECT 1 FROM users WHERE username=?", (username.lower(),)).fetchone():
